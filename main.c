@@ -207,8 +207,9 @@ typedef struct {
 
 static const Slide gameproject2_slides[] = {
     { .kind = SLIDE_VIDEO, .path = "https://assets.notfound404.dev/2026-11-14%2015-31-33-clean-intro.mp4",
-      .poster = "https://assets.notfound404.dev/2026-11-14%2015-31-33-clean-intro-thumbnail.png",
       .alt = "Monolith demo: editing a 3D level by pointing at it and typing requests" },
+    { .kind = SLIDE_IMAGE, .path = "images/gameproject2/screenshot-5.webp",
+      .alt = "A winding path through blue voxel grass toward a pixelated sunset under a violet, starry sky" },
     { .kind = SLIDE_IMAGE, .path = "images/gameproject2/screenshot-1.webp",
       .alt = "A narrow concrete canyon with towering walls, opening onto the pillared hall" },
     { .kind = SLIDE_IMAGE, .path = "images/gameproject2/screenshot-2.webp",
@@ -1602,7 +1603,8 @@ static char *gameproject2_slide(const Slide *slide, const char *base, bool activ
 
     /* No autoplay: gameproject2-slider.js plays the shown slide's video only
      * while the slider is on screen. preload="metadata" keeps the page from
-     * downloading the video before then; the poster fills the box meanwhile. */
+     * downloading the video before then. Until a frame is ready the box shows
+     * the poster if the slide has one, otherwise the slider's black background. */
     result = htmc(
         attr(video, htmc_fmt("src=\"%s\"%s aria-label=\"%s\" data-gameproject2-slide%s class=\"%s\"",
                              src, poster_attr, slide->alt, active_attr, gameproject2_slide_class),
@@ -1648,7 +1650,7 @@ static char *gameproject2_slider(const char *base)
     char *html = htmc(
         noscript(style("[data-gameproject2-slide]:not([data-active]) { display: none; }")),
         attr(div, htmc_strlit(data-gameproject2-slider role="region" aria-roledescription="carousel" aria-label="Monolith media"
-                              class="relative aspect-video w-full overflow-hidden rounded-[calc(var(--radius-xl)-3px)] bg-black/30"))(
+                              class="relative aspect-video w-full overflow-hidden rounded-[calc(var(--radius-xl)-3px)] bg-black"))(
             htmc_ccode(
                 for (size_t n = 0; n < gameproject2_slide_count; n++)
                     htmc_yield(own(gameproject2_slide(&gameproject2_slides[n], base, n == 0)));

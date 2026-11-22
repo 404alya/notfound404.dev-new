@@ -121,7 +121,7 @@ clang -Wall -Wextra -g -fsanitize=address,undefined ./deps/htmc/htm.c main.c -o 
 - The only allowed runtime network calls are the GitHub repos API, the Lanyard
   presence API (WebSocket, falling back to REST polling), images those APIs
   return, and media on the owner's own `https://assets.notfound404.dev/` (the
-  gameproject2 demo video and poster).
+  gameproject2 demo video).
 
 ### Self-contained assets
 

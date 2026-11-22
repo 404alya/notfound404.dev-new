@@ -166,7 +166,7 @@ and confirm the intended design:
   "In development" pill at the right end of the heading row (lighter in
   the light theme), three paragraphs from the Monolith README (white links,
   inline code as faint pills without backticks, no taller lines), and a 16:9
-  slider of videos and images (the Monolith demo first: poster until the
+  slider of videos and images (the Monolith demo first: pitch black, no poster, until the
   slider is on screen, then it plays and loops; paused when scrolled away) with round previous/next arrows over its edges and
   a rotating yellow border (static under `prefers-reduced-motion`); slides
   switch at once, with no fade;

@@ -272,7 +272,7 @@ Playwright notes there.
   absolute `https://` URL, `alt`: the img alt or the video's aria-label,
   optional video `poster` with the same path rules; `slide_src()` resolves
   them), in display order. The first slide is the Monolith demo video served
-  from `https://assets.notfound404.dev/`, with its thumbnail as poster; the first is shown
+  from `https://assets.notfound404.dev/`, with no poster (the box stays pitch black until a frame loads); the first is shown
   before JS runs. Each slide fills the 16:9 box with `object-cover`, so use
   16:9 media. Images are formatted with `format_string()` (void-tag bug,
   see the `htmc-c-rules` skill). Slides switch at once, with no fade: hidden ones are
@@ -280,8 +280,9 @@ Playwright notes there.
   `hidden` until the script removes it. With one slide there are no arrows
   and no status, but the script is still inlined.
 - Slider videos are the exception to the video rule above: no `autoplay`,
-  `preload="metadata"` and a `poster`. `js/gameproject2-slider.js` plays
+  `preload="metadata"` and an optional `poster`; the slider box is `bg-black`,
+  so a video without one is black until a frame loads. `js/gameproject2-slider.js` plays
   (looping) only the shown slide's video, and only while the slider is at
-  least 25% on screen (IntersectionObserver); without JS the poster shows.
+  least 25% on screen (IntersectionObserver); without JS the poster (or black) shows.
 - The slider's script and assets are listed in the file table of the
   `htmc-c-rules` skill.
