@@ -19,16 +19,40 @@ const STATUS_LABELS = {
 
 let prevActivitiesHtml;
 
-// Activity image keys come in three shapes: "mp:external/.../https/<host>/<path>"
+// Activity image keys come in three shapes: "mp:external/<hash>/https/<host>/<path>"
 // (proxied external images), "spotify:<id>" (Spotify album art) and a bare
-// numeric id (an image uploaded to the Discord application).
-function assetUrl(asset, applicationId) {
-  if (!asset) return null;
-  if (asset.startsWith('spotify:')) return 'https://i.scdn.co/image/' + asset.slice(8);
+// numeric id (an image uploaded to the Discord application). Returns the URLs
+// to try in order: an external image goes through Discord's media proxy first
+// (it caches the image, while hosts like pd.premid.app serve short-lived
+// uploads), then straight to its host.
+function assetUrls(asset, applicationId) {
+  if (!asset) return [];
+  if (asset.startsWith('spotify:')) return ['https://i.scdn.co/image/' + asset.slice(8)];
+  if (asset.startsWith('mp:external/')) {
+    const at = asset.indexOf('/https/');
+    const urls = ['https://media.discordapp.net/' + asset.slice(3)];
+    if (at >= 0) urls.push('https://' + asset.substring(at + 7));
+    return urls;
+  }
   const at = asset.indexOf('https/');
-  if (at >= 0) return 'https://' + asset.substring(at + 6);
-  if (/^\d+$/.test(asset) && applicationId) return `https://cdn.discordapp.com/app-assets/${applicationId}/${asset}.png`;
-  return null;
+  if (at >= 0) return ['https://' + asset.substring(at + 6)];
+  if (/^\d+$/.test(asset) && applicationId) return [`https://cdn.discordapp.com/app-assets/${applicationId}/${asset}.png`];
+  return [];
+}
+
+// An activity image that fails to load moves on to its next URL (data-fallback,
+// space separated); when none is left it is removed instead of showing a
+// broken-image frame. Error events don't bubble, so listen in the capture phase.
+function onActivityImageError(e) {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  const [next, ...rest] = (img.dataset.fallback || '').split(' ').filter(Boolean);
+  if (next) {
+    img.dataset.fallback = rest.join(' ');
+    img.src = next;
+  } else {
+    img.remove();
+  }
 }
 
 function escapeHtml(text) {
@@ -62,8 +86,10 @@ function activityHtml(act) {
   const isMusic = act.type === 2;
   const paused = isMusic && /paus/i.test(act.assets?.small_text || '');
   const [start, end] = isMusic ? trackTimes(act) : [act.timestamps?.start, act.timestamps?.end];
-  const imgSrc = assetUrl(act.assets?.large_image, act.application_id)
-    || assetUrl(act.assets?.small_image, act.application_id);
+  const [imgSrc, ...imgFallback] = [
+    ...assetUrls(act.assets?.large_image, act.application_id),
+    ...assetUrls(act.assets?.small_image, act.application_id),
+  ];
   const title = act.details ? act.details.trim().replace(act.state || '', '').trim() : '';
   // Spotify lists several artists as "A; B". PreMiD sends "Unknown Artist"
   // when it can't read one: show nothing instead.
@@ -108,7 +134,7 @@ function activityHtml(act) {
   return `
     <${tag}${linkAttrs} class="block rounded-md p-0.5 ${link ? 'duration-300 hover:bg-white/10' : ''}">
       <div class="flex items-center gap-2.5 md:gap-3">
-        ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" class="size-16 shrink-0 rounded-md md:size-19 ${isLogo ? 'bg-black/30 object-contain p-4 md:p-5' : 'object-cover'}" alt="">` : ''}
+        ${imgSrc ? `<img src="${escapeHtml(imgSrc)}"${imgFallback.length ? ` data-fallback="${escapeHtml(imgFallback.join(' '))}"` : ''} class="size-16 shrink-0 rounded-md md:size-19 ${isLogo ? 'bg-black/30 object-contain p-4 md:p-5' : 'object-cover'}" alt="">` : ''}
         <div class="flex min-w-0 flex-col text-sm leading-tight md:text-base">
           ${label}
           ${title ? `<div class="truncate text-white">${escapeHtml(title)}</div>` : ''}
@@ -346,6 +372,7 @@ function openPanel() {
 
 openPresenceBtn.addEventListener('click', openPanel);
 closePresenceBtn.addEventListener('click', closePanel);
+activities.addEventListener('error', onActivityImageError, true);
 
 document.addEventListener('DOMContentLoaded', () => {
   // Not shown on phones and tablets: CSS hides it below md, and on touch
