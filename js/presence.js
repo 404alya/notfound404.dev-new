@@ -82,6 +82,14 @@ const EQ_ICON = `<span class="flex h-3 items-end gap-[2px]" aria-hidden="true">$
 }</span>`;
 const PAUSE_ICON = `<span class="flex h-3 gap-[3px]" aria-hidden="true"><span class="h-full w-[3px] rounded-sm bg-gray-400"></span><span class="h-full w-[3px] rounded-sm bg-gray-400"></span></span>`;
 
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function stripArtist(details, artist) {
+  if (!artist || details === artist) return details;
+  const a = escapeRegExp(artist), sep = '\\s*(?:[-–—|·:]|\\bby\\b)\\s*';
+  return details.replace(new RegExp(`^${a}${sep}|${sep}${a}$`, 'i'), '').trim() || details;
+}
+
 function activityHtml(act) {
   const isMusic = act.type === 2;
   const paused = isMusic && /paus/i.test(act.assets?.small_text || '');
@@ -90,11 +98,18 @@ function activityHtml(act) {
     ...assetUrls(act.assets?.large_image, act.application_id),
     ...assetUrls(act.assets?.small_image, act.application_id),
   ];
-  const title = act.details ? act.details.trim().replace(act.state || '', '').trim() : '';
+  // Some services send "Title - Artist" as details: drop the artist only when
+  // it stands on its own at either end, never from inside a word ("Muscle Museum").
+  const title = stripArtist((act.details || '').trim(), (act.state || '').trim());
   // Spotify lists several artists as "A; B". PreMiD sends "Unknown Artist"
   // when it can't read one: show nothing instead.
   const rawArtist = act.name === 'Spotify' ? (act.state || '').split(';').map(a => a.trim()).join(', ') : act.state;
   const artist = /^unknown( artist)?$/i.test((rawArtist || '').trim()) ? '' : rawArtist;
+  // Music services put the album in the cover's hover text. Skip it when it
+  // only repeats the title, the artist or the service name (singles, logos).
+  const largeText = (act.assets?.large_text || '').trim();
+  const album = isMusic && largeText && ![title, artist, act.name].some(t => (t || '').trim().toLowerCase() === largeText.toLowerCase())
+    ? largeText : '';
   // PreMiD falls back to the service's own logo when there is no cover art.
   const isLogo = /\/PreMiD\/websites\//.test(act.assets?.large_image || '');
   const link = act.details_url && /^https:\/\//.test(act.details_url) ? act.details_url
@@ -139,6 +154,7 @@ function activityHtml(act) {
           ${label}
           ${title ? `<div class="truncate text-white">${escapeHtml(title)}</div>` : ''}
           ${artist ? `<div class="truncate text-gray-400">${escapeHtml(artist)}</div>` : ''}
+          ${album ? `<div class="truncate text-gray-500">${escapeHtml(album)}</div>` : ''}
           ${progress && !isMusic ? progress : ''}
         </div>
       </div>
@@ -174,6 +190,11 @@ function tickProgress() {
 // corrected update, is used as sent.
 const STALE_START_SLACK_MS = 3000;
 const FRESH_START_MS = 10000; // an update this close to the song's start has a trustworthy length
+// A new song is only suspected of carrying the previous song's start once that
+// start is this old. PreMiD updates can arrive 10 s or more after a song
+// starts, so after a quick skip two songs legitimately share a start that is
+// already several seconds old.
+const STALE_MIN_AGE_MS = 30000;
 let lastTrack = null;  // { key, start } of the song in the previous update
 let staleTrack = null; // { key, start, seenAt } of a new song with a stale start
 const knownLengths = new Map(); // track key -> length (ms) from a fresh update
@@ -193,7 +214,7 @@ function noteTracks(activities) {
   // start is recent, and the elapsed time it gives is right.
   if (lastTrack && key !== lastTrack.key && start && lastTrack.start
       && Math.abs(start - lastTrack.start) <= STALE_START_SLACK_MS
-      && Date.now() - start > FRESH_START_MS) {
+      && Date.now() - start > STALE_MIN_AGE_MS) {
     staleTrack = { key, start, seenAt: Date.now() };
   } else if (staleTrack && key !== staleTrack.key) {
     staleTrack = null;
