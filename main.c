@@ -239,8 +239,10 @@ static const size_t mono_skill_icon_count = sizeof mono_skill_icons / sizeof mon
 /* Site identity, used by the meta description and the JSON-LD data. */
 static const char site_name[] = "notfound404.dev";
 static const char site_url[] = "https://notfound404.dev/";
-static const char site_description[] = "Samet Alpdeger, a self-taught full-stack developer. Articles on web development, C, compilers and low-level programming.";
+static const char site_description[] = "Samet Alpdeger – self-taught full-stack developer from Turkey. Projects in web dev, C, compilers and low-level programming, plus an AI-assisted 3D level designer.";
 static const char author_name[] = "Samet Alpdeger";
+/* JSON-LD alternateName of the Person node: the name with its Turkish spelling. */
+static const char author_alternate_name[] = "Samet Alpdeğer";
 static const char author_job_title[] = "Software Engineer";
 static const char author_email[] = "hi@notfound404.dev";
 /* Person image in the JSON-LD (path under assets/). */
@@ -252,7 +254,7 @@ static const char *const author_knows_about[] = {
 static const size_t author_knows_about_count = sizeof author_knows_about / sizeof author_knows_about[0];
 /* Home page og:title. */
 static const char home_title[] = "Samet Alpdeger · Full-Stack Developer";
-/* Home page <title>, after "site_name | ". */
+/* Home page <title>: "site_name – home_title_suffix - author_name". */
 static const char home_title_suffix[] = "Full-Stack Developer";
 static const char articles_description[] =
     "Articles by Samet Alpdeger on web development, C, compilers, Linux and low-level programming.";
@@ -935,13 +937,14 @@ static char *json_ld(char *extra_node)
                 "      \"@type\": \"Person\",\n"
                 "      \"@id\": \"%s#person\",\n"
                 "      \"name\": \"%s\",\n"
+                "      \"alternateName\": \"%s\",\n"
                 "      \"url\": \"%s\",\n"
                 "      \"jobTitle\": \"%s\",\n"
                 "      \"email\": \"mailto:%s\",\n"
                 "      \"image\": \"%sassets/%s\",\n"
                 "      \"knowsAbout\": [",
                 site_url, site_url, site_name, site_description, site_url,
-                site_url, author_name, site_url, author_job_title, author_email,
+                site_url, author_name, author_alternate_name, site_url, author_job_title, author_email,
                 site_url, author_image),
             htmc_ccode(
                 for (size_t n = 0; n < author_knows_about_count; n++)
@@ -1823,7 +1826,9 @@ static char *gameproject2_section(const char *base)
 {
     return htmc(
         style("\n@keyframes gameproject2-spin { to { transform: rotate(1turn); } }\n"),
-        attr(div, htmc_fmt("class=\"%s %s %s pb-10\"", home_prose_class, heading_link_class, gameproject2_text_class))(
+        /* data-nosnippet: search engines must not use project blurbs as
+         * the home page's snippet (the meta description is meant for that). */
+        attr(div, htmc_fmt("data-nosnippet class=\"%s %s %s pb-10\"", home_prose_class, heading_link_class, gameproject2_text_class))(
             attr(div, htmc_strlit(class="flex flex-col p-2"))(
                 own(home_heading(HOME_PROJECTS)),
                 /* Mobile: the heading with the icon and star button at the
@@ -2600,7 +2605,7 @@ static int page_home(void)
         own(presence_widget(base))
     );
 
-    char *page_title = format_string("%s | %s", site_name, home_title_suffix);
+    char *page_title = format_string("%s – %s - %s", site_name, home_title_suffix, author_name);
     int status = write_page("out/index.html", page_shell(page_title, base, "en", NULL, head_extra, body));
     free(page_title);
     return status;

@@ -67,8 +67,8 @@ The build commands and how the mode is chosen are in `CLAUDE.md`.
 
 ## SEO
 
-- Titles: `notfound404.dev | Full-Stack Developer` on the home page
-  (`home_title_suffix`),
+- Titles: `notfound404.dev – Full-Stack Developer - Samet Alpdeger` on the home page
+  (`home_title_suffix`, `author_name`),
   `Articles | notfound404.dev`, `<article title> | notfound404.dev`; never
   starting with "404" (only `404.html` is "404 NOT FOUND"). `og:title` is the
   plain title (`home_title` on the home page).
@@ -76,6 +76,8 @@ The build commands and how the mode is chosen are in `CLAUDE.md`.
   because of the void-tag bug) on the home page (`site_description`), the
   articles list (`articles_description`) and every article (its `summary`),
   in **both** modes; `og:description` uses the same text in prod.
+- The home page's projects section carries `data-nosnippet` so its blurbs
+  aren't used as the search snippet.
 - Crawler files, written in both modes (they hold only absolute URLs):
   `write_sitemap()` (home, articles list with the newest edit as `lastmod`,
   every article with `article_modified()`; translated articles carry
@@ -87,7 +89,7 @@ The build commands and how the mode is chosen are in `CLAUDE.md`.
   fallback, see `article_group()`) on articles with translations.
 
 - `json_ld(extra_node)` in `head_common()` emits one schema.org `@graph`
-  (WebSite + Person, with `image` from `author_image` and `knowsAbout` from
+  (WebSite + Person, with `alternateName` from `author_alternate_name`, `image` from `author_image` and `knowsAbout` from
   `author_knows_about[]`) on every page. It must stay valid JSON. Edit the
   constants, not the template. With `extra_node == NULL` the output is
   byte-for-byte unchanged.
