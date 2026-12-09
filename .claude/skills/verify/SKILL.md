@@ -117,8 +117,9 @@ Drive with Playwright and Chromium; see "Playwright notes" below.
   heading entries restore the scroll position; language links fade like
   other internal links;
 - home headings: the same four checks for `index.html#<id>` with every id
-  (`who-am-i`, `experience`, `knowledge-center`, `monolith`) at both
-  viewports, landing at 96 px every time (repeat the loads: this used to
+  (`who-am-i`, `experience`, `knowledge-center`, `projects`, `monolith`, `hysteria`) at both
+  viewports, landing at 96 px every time (except `hysteria`: the page ends
+  first, so it stops lower) (repeat the loads: this used to
   be intermittent). Heading links inherit colour and weight, have
   `cursor: pointer`, and show the `#` on hover without changing the
   heading's height;
@@ -160,16 +161,21 @@ and confirm the intended design:
   skill), and the skill tooltip and
   presence panel are wide enough to fit it;
 - the Experience section sits above "Knowledge Center";
-- both modes: the "Monolith" section (`gameproject2_section()`) below "Knowledge Center": after the
+- both modes: the "Monolith" section (`gameproject2_section()`) below "Knowledge Center", under
+  a "Projects" heading with no extra gap between the two: after the
   heading a thin line, the GitHub icon and the pixel "Star" button with a
   yellow pixel star and the live star count (empty if the API fails); the yellow
-  "In development" pill at the right end of the heading row (lighter in
-  the light theme), three paragraphs from the Monolith README (white links,
-  inline code as faint pills without backticks, no taller lines), and a 16:9
+  "In development" pill at the right end of the heading row (under the
+  title on phones; lighter in
+  the light theme), three short paragraphs about Monolith (white links, no
+  taller lines), and a 16:9
   slider of videos and images (the Monolith demo first: pitch black, no poster, until the
-  slider is on screen, then it plays and loops; paused when scrolled away) with round previous/next arrows over its edges and
+  slider is on screen, then it plays and loops; paused when scrolled away) with round previous/next arrows over its edges (on phones: under the yellow frame, outside it) and
   a rotating yellow border (static under `prefers-reduced-motion`); slides
-  switch at once, with no fade;
+  switch at once, with no fade; under the slider, "Hysteria" (h3) with a
+  white "Closed source" and a yellow "In development" pill at the right
+  (under the title on phones), one paragraph and two
+  screenshots (side by side on desktop, stacked on phones);
 - the articles list is ordered newest to oldest;
 - Turkish articles (`<html lang="tr">`) render their Pixelify headings
   with the font's Turkish glyph variants;

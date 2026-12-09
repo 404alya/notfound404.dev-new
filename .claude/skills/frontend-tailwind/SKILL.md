@@ -46,7 +46,9 @@ after the cover lifts, ask before visual changes) are in `CLAUDE.md`.
   (100vh): the pages scroll inside the root, not the window, so mobile
   browser bars never collapse and a 100vh box ends under them (the home
   page's last link was hidden). The home page's last block also keeps
-  `pb-[calc(3rem+env(safe-area-inset-bottom))]` under the source-code link.
+  `pb-[calc(1.5rem+env(safe-area-inset-bottom))]` (`3rem` from `md`) under
+  the source-code link. The viewport meta has no `viewport-fit=cover`, so the
+  `env()` term is 0 today.
 - Videos reserve their size before loading (a fixed box or `aspect-video`),
   are `muted loop playsinline autoplay`, and never use `loading="lazy"`.
 - **Text sizes:** every sized text element has a mobile size and a `md:`
@@ -154,10 +156,31 @@ after the cover lifts, ask before visual changes) are in `CLAUDE.md`.
   is only 22 px tall) with `-my-1.5`, so the nav box keeps its 56 px.
 - The home hero (`hero_title()`): a visually hidden (`sr-only`) h1 "Samet
   Alpdeger: full-stack developer", the big tagline `<p>` "Reallocation of
-  computer science.", and under it "full-stack developer" as a visible
-  `aria-hidden` `<p>` (Pixelify, `text-lg md:text-xl`), bottom-aligned in a
-  `min-h-[10rem]` box pushed down by `mt-8 md:mt-12` (margin, since padding
-  inside the bottom-aligned min-height box wouldn't move the text).
+  computer science." (`text-4xl leading-8`, `sm:text-5xl sm:leading-10`,
+  `md:text-6xl md:leading-12`), and under it "full-stack developer" as a visible
+  `aria-hidden` `<p>` (Pixelify, `text-lg md:text-xl`, 80% white on phones).
+  Desktop: bottom-aligned in a `md:min-h-[10rem]` box pushed down by
+  `md:mt-12` (margin, since padding inside the bottom-aligned min-height box
+  wouldn't move the text), links `md:mt-20` below. Phones (below `md`): the
+  title and `hero_links()` share a wrapper in `page_home()` that fills the
+  first screen (`min-h-[calc(100svh-5rem)]`, the 5rem being the container's
+  `pt-20`), centred, with `pb-10`; links `mt-10`; the tagline is
+  `text-balance`; the "Click to send a mail" button is hidden
+  (`max-md:hidden`; the envelope among the social links is the same mailto);
+  `hero_scroll_hint()` puts an aria-hidden "Scroll down" with a bobbing
+  chevron (`hero-scroll-bob`, off under reduced motion) at the hero's
+  bottom (`absolute bottom-4`, `md:hidden`). Font sizes are the same in both.
+- "Reallocation" in the tagline glitches (`hero_glitch_word()`, after
+  alexnoz's "Psycho Glitch" CodePen): two empty `aria-hidden` spans draw the
+  word from `data-text` (`before:content-[attr(data-text)]`, so the page text
+  holds it once) and each shows one horizontal band (`clip-path`), shifted
+  sideways with red `#ff3b3b` / cyan `#00e5ff` `text-shadow` fringes, jumping (`steps(1,end)`)
+  on 3.1 s and 1.7 s alternate cycles. The real word is masked out under the
+  bands by two nested spans whose `mask-image` keyframes share those bands
+  (`hero-glitch-cut-a/-b`; keep the copy and cut keyframes in step). Bands
+  stay within 15–83% of the line box, where the Pixelify glyphs are. No
+  scaling: the text keeps its size. `motion-reduce:` hides the copies and
+  stops the masks.
 - `nav_links(base, link_class)` emits "Articles" (`<base>articles.html`) and
   "Who am I?" (`<home_url>#who-am-i`, the id from
   `home_heading_id(HOME_ABOUT)`, so it follows the heading if the text
@@ -211,13 +234,14 @@ after the cover lifts, ask before visual changes) are in `CLAUDE.md`.
   (64 px tall) when scrolled to, from a click or a hash in the URL.
 - **Home page:** the section headings are listed in `home_headings[]`, in
   document order and indexed by `HOME_ABOUT`, `HOME_EXPERIENCE`,
-  `HOME_SKILLS`, `HOME_GAMEPROJECT2`. `home_heading(index)` emits
-  `<h2 id="x"><a href="#x">Text</a></h2>`. `home_heading_id(index)` gives
+  `HOME_SKILLS`, `HOME_PROJECTS`, `HOME_GAMEPROJECT2`, `HOME_HYSTERIA`. `home_heading(index)` emits
+  `<h2 id="x"><a href="#x">Text</a></h2>`; `home_subheading(index)` the same as an
+  h3 (the projects under "Projects": "Monolith", "Hysteria"). `home_heading_id(index)` gives
   the id by the article rules (`heading_slug()`, repeats `-2`, `-3`, …; see
   the `articles-and-translations` skill),
   computed from that list alone. That keeps ids deterministic whatever order
   htmc evaluates arguments in, and lets other pages link to them (`nav_links()`).
-  Ids: `who-am-i`, `experience`, `knowledge-center`, `monolith`. A new
+  Ids: `who-am-i`, `experience`, `knowledge-center`, `projects`, `monolith`, `hysteria`. A new
   home section heading gets an entry there, not a bare `h2(...)`.
 - `page_transition()` ignores same-page hashes, so heading clicks don't fade.
   `js/heading-links.js` (on article pages and the home page) handles
@@ -238,6 +262,20 @@ Playwright notes there.
 
 ## gameproject2 section
 
+- The section opens with an h2 "Projects" (`home_heading(HOME_PROJECTS)`,
+  id `projects`) above the Monolith heading row; "Monolith" is an h3
+  (`home_subheading()`), and on desktop it drops its top margin
+  (`md:[&_h3]:mt-0`) so it follows "Projects" closely.
+- After the slider, `hysteria_project()`: an h3 "Hysteria" (id `hysteria`)
+  with a white "Closed source" pill (`closed_source_badge_class`) and a
+  yellow "In development" pill (`in_development_badge_class`) at the row's
+  right end on desktop (under the title, left-aligned, on mobile), no GitHub link or Star button (closed source), one
+  paragraph, then two in-game screenshots (`hysteria_shot()`,
+  `assets/images/hysteria/screenshot-{1,2}.webp`, 1280x720) in a
+  `md:grid-cols-2` grid: `aspect-video` with width/height set, so their
+  height is reserved before they load (`loading="lazy"`). Take screenshots
+  from the game itself, never from the Monolith editor. It is near the page's end, so `#hysteria` can't scroll to
+  96 px.
 - Its heading reads "Monolith" (id `monolith`); the code keeps the
   `gameproject2` names. A small white GitHub icon (`monolith_github_link()`,
   `github.svg`, `not-prose`, new tab) sits beside the heading after a thin
@@ -249,22 +287,23 @@ Playwright notes there.
   shadow it sinks into on press. It links to the repo (a page can't star for
   the visitor); `js/monolith-stars.js` fills the count, whose box is
   reserved with `min-w-[2ch]`.
-- Mobile heading layout (below `md`): the pill on its own line at the right
-  (`order-first`, `mt-12` in place of the h2's top margin), then the heading
-  with the icon and Star button pushed to the row's right end
-  (`justify-between`, `items-center`, `gap-x-4`, no divider line),
-  `mt-3 mb-5` around the row. The icon group, icon and button are
+- Mobile heading layout (below `md`): the heading with the icon and Star
+  button pushed to the row's right end (`justify-between`, `items-center`,
+  `gap-x-4`, no divider line, `mt-3 mb-3` around the row), then the pill on
+  its own line under the title, at the left (`self-start`, `mb-5`). The
+  same goes for every project: tag pills sit under the title on mobile and
+  at the row's right end on desktop. The icon group, icon and button are
   `shrink-0`: at 320 px the row is full, and the icon used to shrink to
   nothing. Desktop keeps one baseline-aligned row with the pill at the end.
   The GitHub icon's `img` carries `my-0`: `css/prose.css` gives every
-  `.prose img` a 2em margin and `not-prose` doesn't undo it. Its text shows Monolith's README: links and inline
-  code are styled by `gameproject2_text_class` (the home prose styles neither).
+  `.prose img` a 2em margin and `not-prose` doesn't undo it. Its text is three short paragraphs in the owner's voice (not README
+  copy): links and inline code are styled by `gameproject2_text_class` (the home prose styles neither).
 - The gameproject2 (Monolith) section is shown in both modes.
 - The section's heading row is a flex row of `home_heading(HOME_GAMEPROJECT2)`
   and a yellow "In development" pill (`gameproject2_badge_class`) pushed to
   the row's right end with `ml-auto`: `bg-yellow-400` like the slider's
   border in the dark theme, `bg-yellow-300` (a shade lighter) in the light
-  one, `text-sm md:text-base`. The pill sits beside the h2, not inside it, so
+  one, `text-sm md:text-base`. The pill sits beside the h3, not inside it, so
   the id and link are unchanged; `gap-x-12` keeps the hover `#` clear of it
   on narrow rows.
 - Slides of the home page's gameproject2 slider go in `gameproject2_slides[]`
@@ -279,6 +318,14 @@ Playwright notes there.
   `invisible` (out of the accessibility tree); a `<noscript>` rule hides them, and the arrows carry
   `hidden` until the script removes it. With one slide there are no arrows
   and no status, but the script is still inlined.
+- Arrows: the slider region (`data-gameproject2-slider`) holds the yellow
+  frame (`gameproject2_border_class`, now built in `gameproject2_slider()`)
+  and an arrow strip after it. On phones the arrows sit centred in that
+  fixed `h-14` strip under the frame, outside it (over the picture they hid
+  too much of it); from `md` the strip is `md:contents` and the arrows are
+  `md:absolute` over the frame's left and right edges
+  (`md:left/right-[calc(0.5rem+3px)]`, the 3px being the frame). The strip's height is
+  fixed so revealing the arrows never shifts the layout.
 - Slider videos are the exception to the video rule above: no `autoplay`,
   `preload="metadata"` and an optional `poster`; the slider box is `bg-black`,
   so a video without one is black until a frame loads. `js/gameproject2-slider.js` plays

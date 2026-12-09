@@ -742,13 +742,15 @@ static const char heading_link_class[] =
  * emit them already linked (home_heading()) instead of running
  * link_headings() over the page, and the ids depend on this list alone, so
  * other pages can link to them too (see nav_links()). */
-enum { HOME_ABOUT, HOME_EXPERIENCE, HOME_SKILLS, HOME_GAMEPROJECT2, HOME_HEADING_COUNT };
+enum { HOME_ABOUT, HOME_EXPERIENCE, HOME_SKILLS, HOME_PROJECTS, HOME_GAMEPROJECT2, HOME_HYSTERIA, HOME_HEADING_COUNT };
 
 static const char *const home_headings[HOME_HEADING_COUNT] = {
     [HOME_ABOUT] = "Who am I?",
     [HOME_EXPERIENCE] = "Experience",
     [HOME_SKILLS] = "Knowledge Center",
+    [HOME_PROJECTS] = "Projects",
     [HOME_GAMEPROJECT2] = "Monolith",
+    [HOME_HYSTERIA] = "Hysteria",
 };
 
 /* Heap id of a home heading, by the article rules: heading_slug(), and a
@@ -773,6 +775,20 @@ static char *home_heading(size_t index)
     char *id = home_heading_id(index);
     char *heading = htmc(
         attr(h2, htmc_fmt("id=\"%s\"", id))(
+            attr(a, htmc_fmt("href=\"#%s\"", id))(htmc_fmt("%s", home_headings[index]))
+        )
+    );
+    free(id);
+    return heading;
+}
+
+/* The same as an h3, for a heading inside a section (each project under
+ * "Projects"). */
+static char *home_subheading(size_t index)
+{
+    char *id = home_heading_id(index);
+    char *heading = htmc(
+        attr(h3, htmc_fmt("id=\"%s\"", id))(
             attr(a, htmc_fmt("href=\"#%s\"", id))(htmc_fmt("%s", home_headings[index]))
         )
     );
@@ -1263,20 +1279,102 @@ static char *hero_shader(void)
     );
 }
 
+/* Glitch on the hero's first word, after alexnoz's "Psycho Glitch" pen
+ * (codepen.io/alexnoz/pen/PmvMZm). Two aria-hidden copies of the word each
+ * show one horizontal band, shifted sideways with red and cyan fringes (RGB split),
+ * jumping between keyframes (steps(1)) on out-of-step cycles (3.1 s, and
+ * 1.7 s reversed). The real word is masked out under each band by two
+ * nested spans on the same cycles (the pen hides it with an opaque
+ * background, which the hero's gradient rules out). The pen's stretching
+ * of the whole word is left out: the text keeps its size. Only transform, clip-path,
+ * text-shadow and mask-image change, so the layout never moves; reduced
+ * motion turns it all off. Copy and mask keyframes share their bands. */
+static const char hero_glitch_keyframes[] =
+    "\n@keyframes hero-glitch-a {"
+    " 0%, 10%, 30%, 50%, 70%, 90% { transform: none; clip-path: inset(0 0 100% 0); text-shadow: none; }"
+    " 20% { transform: translateX(0.5%); clip-path: inset(15% 0 70% 0); text-shadow: -0.015em 0 0.02em #ff3b3b, -0.03em 0 0.02em #00e5ff; }"
+    " 40% { transform: translateX(1%); clip-path: inset(35% 0 50% 0); text-shadow: -0.03em 0 0.02em #ff3b3b, -0.06em 0 0.02em #00e5ff; }"
+    " 60% { transform: translateX(3%); clip-path: inset(55% 0 25% 0); text-shadow: -0.09em 0 0.02em #ff3b3b, -0.18em 0 0.02em #00e5ff; }"
+    " 80% { transform: translateX(7%); clip-path: inset(75% 0 17% 0); text-shadow: -0.21em 0 0.02em #ff3b3b, -0.42em 0 0.02em #00e5ff; }"
+    " 100% { transform: translateX(8.3%); clip-path: inset(25% 0 50% 0); text-shadow: -0.25em 0 0.02em #ff3b3b, -0.5em 0 0.02em #00e5ff; } }\n"
+    "@keyframes hero-glitch-b {"
+    " 0%, 10%, 30%, 50%, 70%, 90% { transform: none; clip-path: inset(0 0 100% 0); text-shadow: none; }"
+    " 20% { transform: translateX(-0.5%); clip-path: inset(15% 0 70% 0); text-shadow: 0.015em 0 0.02em #ff3b3b, 0.03em 0 0.02em #00e5ff; }"
+    " 40% { transform: translateX(-1%); clip-path: inset(40% 0 48% 0); text-shadow: 0.03em 0 0.02em #ff3b3b, 0.06em 0 0.02em #00e5ff; }"
+    " 60% { transform: translateX(-3%); clip-path: inset(50% 0 20% 0); text-shadow: 0.09em 0 0.02em #ff3b3b, 0.18em 0 0.02em #00e5ff; }"
+    " 80% { transform: translateX(-7%); clip-path: inset(72% 0 20% 0); text-shadow: 0.21em 0 0.02em #ff3b3b, 0.42em 0 0.02em #00e5ff; }"
+    " 100% { transform: translateX(-8.3%); clip-path: inset(20% 0 55% 0); text-shadow: 0.25em 0 0.02em #ff3b3b, 0.5em 0 0.02em #00e5ff; } }\n"
+    "@keyframes hero-glitch-cut-a {"
+    " 0%, 10%, 30%, 50%, 70%, 90% { mask-image: none; }"
+    " 20% { mask-image: linear-gradient(#000 15%, transparent 15% 30%, #000 30%); }"
+    " 40% { mask-image: linear-gradient(#000 35%, transparent 35% 50%, #000 50%); }"
+    " 60% { mask-image: linear-gradient(#000 55%, transparent 55% 75%, #000 75%); }"
+    " 80% { mask-image: linear-gradient(#000 75%, transparent 75% 83%, #000 83%); }"
+    " 100% { mask-image: linear-gradient(#000 25%, transparent 25% 50%, #000 50%); } }\n"
+    "@keyframes hero-glitch-cut-b {"
+    " 0%, 10%, 30%, 50%, 70%, 90% { mask-image: none; }"
+    " 20% { mask-image: linear-gradient(#000 15%, transparent 15% 30%, #000 30%); }"
+    " 40% { mask-image: linear-gradient(#000 40%, transparent 40% 52%, #000 52%); }"
+    " 60% { mask-image: linear-gradient(#000 50%, transparent 50% 80%, #000 80%); }"
+    " 80% { mask-image: linear-gradient(#000 72%, transparent 72% 80%, #000 80%); }"
+    " 100% { mask-image: linear-gradient(#000 20%, transparent 20% 45%, #000 45%); } }\n";
+
+static const char hero_glitch_class[] =
+    "relative inline-block";
+
+static const char hero_glitch_copy_class[] =
+    "pointer-events-none absolute inset-0 [clip-path:inset(0_0_100%_0)] before:content-[attr(data-text)] motion-reduce:hidden";
+
+/* The word, its masks and its two shifted copies (empty spans drawing the
+ * word from data-text, so the page's text holds it once). */
+static char *hero_glitch_word(const char *word)
+{
+    return htmc(
+        attr(span, htmc_fmt("class=\"%s\"", hero_glitch_class))(
+            attr(span, htmc_strlit(class="inline-block animate-[hero-glitch-cut-a_3.1s_steps(1,end)_infinite_alternate] motion-reduce:animate-none"))(
+                attr(span, htmc_strlit(class="inline-block animate-[hero-glitch-cut-b_1.7s_steps(1,end)_infinite_alternate-reverse] motion-reduce:animate-none"))(
+                    htmc_fmt("%s", word)
+                )
+            ),
+            attr(span, htmc_fmt("aria-hidden=\"true\" data-text=\"%s\" class=\"%s animate-[hero-glitch-a_3.1s_steps(1,end)_infinite_alternate]\"", word, hero_glitch_copy_class))(""),
+            attr(span, htmc_fmt("aria-hidden=\"true\" data-text=\"%s\" class=\"%s animate-[hero-glitch-b_1.7s_steps(1,end)_infinite_alternate-reverse]\"", word, hero_glitch_copy_class))("")
+        )
+    );
+}
+
+/* "Scroll down" at the bottom of the phone hero, which fills the first
+ * screen. Decorative (aria-hidden); the arrow bobs, still under reduced
+ * motion. Absolutely placed, so it takes no space. */
+static char *hero_scroll_hint(void)
+{
+    return htmc(
+        style("\n@keyframes hero-scroll-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }\n"),
+        attr(div, htmc_strlit(aria-hidden="true"
+                              class="pointer-events-none absolute bottom-4 left-0 flex w-full flex-col items-center gap-1 font-pixelify text-sm text-white/70 md:hidden"))(
+            "Scroll down",
+            "<svg class=\"size-4 animate-[hero-scroll-bob_1.6s_ease-in-out_infinite] motion-reduce:animate-none\" fill=\"none\" "
+            "stroke=\"currentColor\" stroke-width=\"2.5\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" "
+            "stroke-linejoin=\"round\" d=\"M19 9l-7 7-7-7\"/></svg>"
+        )
+    );
+}
+
 /* The h1 names the site's owner for search engines and screen readers but is
  * visually hidden; the big Pixelify tagline leads the hero, with the role
  * shown under it (aria-hidden, since the h1 already says it). */
 static char *hero_title(void)
 {
     return htmc(
-        attr(div, htmc_strlit(class="relative z-10 mt-8 flex min-h-[10rem] flex-col items-center justify-end gap-3 px-3 text-center font-pixelify text-white md:mt-12"))(
+        style(htmc_fmt("%s", hero_glitch_keyframes)),
+        attr(div, htmc_strlit(class="relative z-10 flex flex-col items-center justify-end gap-3 px-3 text-center font-pixelify text-white md:mt-12 md:min-h-[10rem]"))(
             attr(h1, htmc_strlit(class="sr-only"))(
                 htmc_fmt("%s: full-stack developer", author_name)
             ),
-            attr(p, htmc_strlit(class="max-w-[25rem] text-4xl sm:text-5xl sm:leading-10 md:max-w-[35rem] md:text-6xl md:leading-12"))(
-                "Reallocation of computer science."
+            attr(p, htmc_strlit(class="max-w-[25rem] text-balance text-4xl leading-8 sm:text-5xl sm:leading-10 md:max-w-[35rem] md:text-6xl md:leading-12"))(
+                own(hero_glitch_word("Reallocation")),
+                " of computer science."
             ),
-            attr(p, htmc_strlit(aria-hidden="true" class="text-lg md:text-xl"))(
+            attr(p, htmc_strlit(aria-hidden="true" class="text-lg text-white/80 md:text-xl md:text-white"))(
                 "full-stack developer"
             )
         )
@@ -1304,8 +1402,10 @@ static char *hero_links(const char *base)
 {
     return htmc(
 
-            attr(div, htmc_strlit(class="flex flex-col flex-wrap items-center justify-center gap-5 mt-20 rounded-lg text-sm text-[#9d6d81a4] md:text-base"))(
-                attr(div, htmc_strlit(class="flex flex-row flex-wrap justify-center gap-3"))(
+            attr(div, htmc_strlit(class="flex flex-col flex-wrap items-center justify-center gap-6 mt-10 md:mt-20 md:gap-5 rounded-lg text-sm text-[#9d6d81a4] md:text-base"))(
+                /* Phones hide the mail button: the envelope among the
+                 * social links below is the same mailto link. */
+                attr(div, htmc_strlit(class="flex flex-row flex-wrap justify-center gap-3 max-md:hidden"))(
                     attr(a, htmc_strlit(href="mailto:hi@notfound404.dev"
                                         class="flex cursor-pointer rounded-md bg-pink-200 px-3 py-2 md:px-4 md:py-2 active:scale-90 text-base md:text-xl font-[600] drop-shadow-[0_0px_4px_#ffcae0] duration-200 hover:opacity-60"))(
                         "Click to send a mail"
@@ -1336,8 +1436,8 @@ static char *description_section(void)
         attr(div, htmc_fmt("class=\"%s %s pt-10\"", home_prose_class, heading_link_class))(
             attr(div, htmc_strlit(class="w-full p-2"))(
                 own(home_heading(HOME_ABOUT)),
-                p("I'm a 20 year old self-taught full-stack developer. The web is what I do professionally: I build websites, web applications and the "
-                  "backend services behind them, from the interface down to the database."),
+                p("I'm a 20 year old self-taught full-stack developer. The web is what I do professionally currently. "
+                  "I'm really into anything that related to computer science."),
                 p("I also really enjoy learning low-level stuff like the C programming language, compilers, graphics "
                   "APIs and 3D rendering libraries. I don't use these to make money and I'm not an expert in them yet; "
                   "I just genuinely enjoy learning them. For me, coding isn't only about making money. I'm always "
@@ -1615,10 +1715,12 @@ static char *gameproject2_slide(const Slide *slide, const char *base, bool activ
     return result;
 }
 
-/* Previous/next arrow over one edge of the slider. Hidden until the script
- * runs, so a page without JS just shows the first slide. */
+/* Previous/next arrow: on phones in a strip under the yellow frame (over the
+ * slides they hid too much of a small picture), from md over the slider's
+ * edges (the region holds the frame, so the inset adds its 3px). Hidden
+ * until the script runs, so a page without JS just shows the first slide. */
 static const char gameproject2_arrow_class[] =
-    "absolute top-1/2 z-10 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center "
+    "md:absolute md:top-1/2 md:z-10 flex size-10 md:-translate-y-1/2 cursor-pointer items-center justify-center "
     "rounded-full bg-black/50 text-white ring-1 ring-white/30 backdrop-blur-xs "
     "transition-colors duration-200 hover:bg-black/70 "
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-400 md:size-12";
@@ -1629,7 +1731,7 @@ static char *gameproject2_arrow(bool next)
         attr(button, htmc_fmt("type=\"button\" hidden %s aria-label=\"%s\" class=\"%s %s\"",
                               next ? "data-gameproject2-next" : "data-gameproject2-prev",
                               next ? "Next slide" : "Previous slide",
-                              gameproject2_arrow_class, next ? "right-2" : "left-2"))(
+                              gameproject2_arrow_class, next ? "md:right-[calc(0.5rem+3px)]" : "md:left-[calc(0.5rem+3px)]"))(
             next
                 ? "<svg class=\"size-5 md:size-6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
                   "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M9 5l7 7-7 7\"/></svg>"
@@ -1640,8 +1742,11 @@ static char *gameproject2_arrow(bool next)
 }
 
 /* Slides plus, when there's more than one, the arrows and a screen-reader
- * status. The 16:9 box reserves the height before any media loads, so
- * nothing shifts after the cover lifts or when the slide changes. */
+ * status, all in the region: the yellow frame around the 16:9 box, then the
+ * arrows' strip. The box reserves the height before any media loads, and the
+ * strip (phones only; md:contents dissolves it on wider screens) has
+ * a fixed height, so nothing shifts when the script shows the arrows, after
+ * the cover lifts or when the slide changes. */
 static char *gameproject2_slider(const char *base)
 {
     bool multiple = gameproject2_slide_count > 1;
@@ -1650,15 +1755,21 @@ static char *gameproject2_slider(const char *base)
     char *html = htmc(
         noscript(style("[data-gameproject2-slide]:not([data-active]) { display: none; }")),
         attr(div, htmc_strlit(data-gameproject2-slider role="region" aria-roledescription="carousel" aria-label="Monolith media"
-                              class="relative aspect-video w-full overflow-hidden rounded-[calc(var(--radius-xl)-3px)] bg-black"))(
-            htmc_ccode(
-                for (size_t n = 0; n < gameproject2_slide_count; n++)
-                    htmc_yield(own(gameproject2_slide(&gameproject2_slides[n], base, n == 0)));
-                if (multiple) {
-                    htmc_yield(own(gameproject2_arrow(false)));
-                    htmc_yield(own(gameproject2_arrow(true)));
-                }
+                              class="relative w-full"))(
+            attr(div, htmc_fmt("class=\"%s\"", gameproject2_border_class))(
+                attr(div, htmc_strlit(class="relative aspect-video w-full overflow-hidden rounded-[calc(var(--radius-xl)-3px)] bg-black"))(
+                    htmc_ccode(
+                        for (size_t n = 0; n < gameproject2_slide_count; n++)
+                            htmc_yield(own(gameproject2_slide(&gameproject2_slides[n], base, n == 0)));
+                    )
+                )
             ),
+            multiple
+                ? attr(div, htmc_strlit(class="flex h-14 items-center justify-center gap-6 md:contents"))(
+                      own(gameproject2_arrow(false)),
+                      own(gameproject2_arrow(true))
+                  )
+                : "",
             multiple ? attr(p, htmc_strlit(data-gameproject2-status aria-live="polite" class="sr-only"))(status) : ""
         ),
         /* Always: besides the arrows, it plays the video only while on screen. */
@@ -1668,13 +1779,14 @@ static char *gameproject2_slider(const char *base)
     return html;
 }
 
-/* Yellow pill at the right end of the section's heading row, in the slider
+/* Yellow pill at the right end of the section's heading row (under the
+ * title on mobile), in the slider
  * border's yellow (a shade lighter in the light theme). It sits beside the
- * h2, not inside it, so the heading's id and link stay as home_heading()
+ * h3, not inside it, so the heading's id and link stay as home_heading()
  * makes them; the row's gap keeps the link's hover "#" clear of it when the
  * row is narrow. */
 static const char gameproject2_badge_class[] =
-    "order-first ml-auto mt-12 md:order-none md:mt-0 whitespace-nowrap rounded-full bg-yellow-300 px-3 py-0.5 text-sm font-semibold text-black "
+    "self-start max-md:mb-5 md:ml-auto md:self-auto whitespace-nowrap rounded-full bg-yellow-300 px-3 py-0.5 text-sm font-semibold text-black "
     "dark:bg-yellow-400 md:text-base";
 
 /* Links and inline code in the section's text, matched to the light home
@@ -1732,21 +1844,73 @@ static char *monolith_star_button(void)
     );
 }
 
-/* Project showcase: text and a slider of gameplay videos and screenshots. */
+/* Pills beside the Hysteria heading, at the row's right end (under the
+ * title on mobile): white "Closed
+ * source" (the game's code isn't public, so it has no GitHub link or Star
+ * button) and the yellow "In development" of the Monolith row. */
+static const char closed_source_badge_class[] =
+    "whitespace-nowrap rounded-full bg-white/80 px-3 py-0.5 text-sm font-semibold text-black md:text-base";
+
+static const char in_development_badge_class[] =
+    "whitespace-nowrap rounded-full bg-yellow-300 px-3 py-0.5 text-sm font-semibold text-black dark:bg-yellow-400 md:text-base";
+
+/* One Hysteria screenshot: a 16:9 box (its height reserved before the image
+ * loads), formatted whole (htmc void-tag bug). my-0 undoes the 2em margin
+ * css/prose.css gives every .prose img. */
+static char *hysteria_shot(const char *base, const char *file, const char *alt)
+{
+    return format_string(
+        "<img src=\"%sassets/images/hysteria/%s\" alt=\"%s\" width=\"1280\" height=\"720\" loading=\"lazy\" "
+        "class=\"my-0 aspect-video w-full rounded-xl object-cover ring-1 ring-white/20\">",
+        base, file, alt);
+}
+
+/* Hysteria, a psychological horror game built with Monolith: a heading row with the
+ * closed-source pill, a short description and two screenshots. */
+static char *hysteria_project(const char *base)
+{
+    return htmc(
+        attr(div, htmc_strlit(class="mt-12 flex flex-col"))(
+            attr(div, htmc_strlit(class="mb-5 flex flex-col items-start gap-x-4 gap-y-3 [&_h3]:my-0 md:flex-row md:items-baseline"))(
+                own(home_subheading(HOME_HYSTERIA)),
+                attr(div, htmc_strlit(class="flex flex-wrap gap-2 md:ml-auto md:justify-end"))(
+                    attr(span, htmc_fmt("class=\"%s\"", closed_source_badge_class))("Closed source"),
+                    attr(span, htmc_fmt("class=\"%s\"", in_development_badge_class))("In development")
+                )
+            ),
+            attr(p, htmc_strlit(class="max-w-4xl"))(
+                "A first-person ", strong("psychological horror game"), ". Its levels are built in Monolith, "
+                "and it's written in plain C11 on raylib and R3D, like the editor."
+            ),
+            attr(div, htmc_strlit(class="not-prose mt-2 grid grid-cols-1 gap-4 md:grid-cols-2"))(
+                own(hysteria_shot(base, "screenshot-1.webp",
+                                  "Hysteria's main menu: the pixelated title and menu over red glitch noise, beside a pixelated pink blur")),
+                own(hysteria_shot(base, "screenshot-2.webp",
+                                  "Doors standing alone on a white, foggy plain, split by chromatic glitches"))
+            )
+        )
+    );
+}
+
+/* "Projects" heading, then the Monolith showcase (text and a slider of
+ * gameplay videos and screenshots) and Hysteria. */
 static char *gameproject2_section(const char *base)
 {
     return htmc(
         style("\n@keyframes gameproject2-spin { to { transform: rotate(1turn); } }\n"),
         attr(div, htmc_fmt("class=\"%s %s %s pb-10\"", home_prose_class, heading_link_class, gameproject2_text_class))(
             attr(div, htmc_strlit(class="flex flex-col p-2"))(
-                /* Mobile: the pill on its own line at the right, then the
-                 * heading with the icon and star button at the row's right
-                 * end (no line), centred with the heading; the pill takes the
-                 * h2's top margin so it sits close above it. Desktop: one row, the pill at the right end. */
+                own(home_heading(HOME_PROJECTS)),
+                /* Mobile: the heading with the icon and star button at the
+                 * row's right end (no line), centred with the heading, then
+                 * the pill on its own line under the title, at the left.
+                 * Desktop: one row, the pill at the right end; the Monolith
+                 * h3 drops its top margin so it follows "Projects" like a
+                 * paragraph would. */
                 attr(div, htmc_strlit(class="flex flex-col md:flex-row md:flex-wrap md:items-baseline md:gap-x-12"))(
                     /* gap-x-10 keeps the heading's hover # clear of the line. */
-                    attr(div, htmc_strlit(class="flex items-center justify-between gap-x-4 max-md:mt-3 max-md:mb-5 max-md:[&_h2]:my-0 md:items-baseline md:justify-start md:gap-x-10"))(
-                        own(home_heading(HOME_GAMEPROJECT2)),
+                    attr(div, htmc_strlit(class="flex items-center justify-between gap-x-4 max-md:mt-3 max-md:mb-3 max-md:[&_h3]:my-0 md:[&_h3]:mt-0 md:items-baseline md:justify-start md:gap-x-10"))(
+                        own(home_subheading(HOME_GAMEPROJECT2)),
                         attr(div, htmc_strlit(class="flex shrink-0 items-center gap-x-3 md:relative md:top-1.5 md:gap-x-4"))(
                             attr(span, htmc_strlit(aria-hidden="true" class="hidden h-7 w-px bg-white/50 md:block"))(""),
                             own(monolith_github_link(base)),
@@ -1756,35 +1920,24 @@ static char *gameproject2_section(const char *base)
                     attr(span, htmc_fmt("class=\"%s\"", gameproject2_badge_class))("In development")
                 ),
                 attr(p, htmc_strlit(class="max-w-4xl"))(
-                    "An ", strong("AI-assisted map designer"), " for 3D levels of any style. You fly through a "
-                    "level, point at a spot, select objects or drag a rectangle over the screen, and type what should "
-                    "change. e.g. \"make this wall twice as tall\", \"plant three more pines along the path\", "
-                    "\"hang a neon sign over each of these stalls\"."
+                    "A ", strong("3D level editor"), " where you describe changes instead of making them by hand. "
+                    "Fly to a spot, point at something or select a few objects, and type what you want: "
+                    "\"make this wall twice as tall\", \"plant three more pines along the path\". Claude makes the edit."
                 ),
                 attr(p, htmc_strlit(class="max-w-4xl"))(
-                    "Claude decides ", em("what"), " changes; how it is changed is ", strong("deterministic"), ". "
-                    "The map is plain text, edits go through a small edit language (", code("--apply-edits"), "), a "
-                    "compiled map recompiles to the same bytes, the same build renders the same image, and box dumps, "
-                    "scene diffs and pixel-compared screenshots show exactly what an edit did. Monolith follows the ",
-                    attr(a, htmc_strlit(href="https://www.slopmanifesto.com/"))("No AI Slop manifesto"),
-                    ": a person approves every change to how a scene looks, and anything a tool can check (warnings, "
-                    "leaks, shaders, pixels) is left to the tool. ", code("--export"), " turns a map into plain C11 "
-                    "for your own game, held to the same rules as the editor: no editor code."
+                    "Claude only decides what to change. The change itself is a plain-text edit applied to a "
+                    "plain-text map, so the same edit always gives the same result and I can see exactly what it "
+                    "did before keeping it. Nothing changes how a scene looks unless I approve it, as the ",
+                    attr(a, htmc_strlit(href="https://www.slopmanifesto.com/"))("No AI Slop manifesto"), " asks."
                 ),
                 attr(p, htmc_strlit(class="max-w-4xl"))(
-                    "Monolith is the editor and the viewer. It is written in plain C11 on ",
-                    attr(a, htmc_strlit(href="https://www.raylib.com/"))("raylib"), " 5.5 and ",
-                    attr(a, htmc_strlit(href="https://github.com/Bigfoot71/r3d"))("R3D"),
-                    " 0.10 (deferred PBR: shadows, ambient occlusion, fog, volumetric fog, bloom, procedural sky). A "
-                    "level is a ", strong("map package"), " in ", code("maps/&lt;name&gt;/"), ": a plain-text ",
-                    code(".map"), " file of boxes, models, materials, lights and environment, a ", code("MAP.md"),
-                    " design brief that keeps every edit in the map's style, and the map's shaders, models and "
-                    "textures. The scene runtime (", code("runtime/monolith_scene.h/.c"), ") also loads a package "
-                    "in any other raylib + R3D program, so a map can ship in your own game."
+                    "It's written in plain C11 on ", attr(a, htmc_strlit(href="https://www.raylib.com/"))("raylib"),
+                    " and ", attr(a, htmc_strlit(href="https://github.com/Bigfoot71/r3d"))("R3D"), ". A map is a "
+                    "folder with its shaders, models and textures. Any raylib + R3D game can load it, or Monolith can "
+                    "export it to plain C."
                 ),
-                attr(div, htmc_fmt("class=\"%s\"", gameproject2_border_class))(
-                    own(gameproject2_slider(base))
-                )
+                own(gameproject2_slider(base)),
+                own(hysteria_project(base))
             )
         ),
         own(inline_script("js/monolith-stars.js"))
@@ -2379,14 +2532,20 @@ static int page_home(void)
                 attr(div, htmc_strlit(class="relative z-10 pt-20"))(
                     own(hero_shader()),
                     attr(div, htmc_strlit(class="flex w-full flex-col items-center"))(
-                        own(hero_title()),
-                        own(hero_links(base)),
+                        /* Phones: the hero fills the first screen (less the
+                         * navbar's pt-20), its content centred, with a
+                         * scroll hint at the bottom. */
+                        attr(div, htmc_strlit(class="relative flex w-full flex-col items-center max-md:min-h-[calc(100svh-5rem)] max-md:justify-center max-md:pb-10"))(
+                            own(hero_title()),
+                            own(hero_links(base)),
+                            own(hero_scroll_hint())
+                        ),
                         own(description_section()),
                         own(experience_section(base)),
                         own(skills_section()),
                         own(gameproject2_section(base))
                     ),
-                    attr(div, htmc_strlit(class="flex w-full pt-[10rem] pb-[calc(3rem+env(safe-area-inset-bottom))] flex-col items-center"))(
+                    attr(div, htmc_strlit(class="flex w-full pt-[10rem] pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:pb-[calc(3rem+env(safe-area-inset-bottom))] flex-col items-center"))(
                         own(final_words())
                     )
                 )
