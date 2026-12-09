@@ -1,5 +1,5 @@
-/* Tailwind v4 config, read from <style type="text/tailwindcss"> on every page
- * (tailwind_config() in main.c). `tailwind.config = {...}` does nothing in v4. */
+/* Tailwind v4 config, imported by css/site.css, which build.sh compiles with
+ * the Tailwind CLI. `tailwind.config = {...}` does nothing in v4. */
 @custom-variant dark (&:where(.dark, .dark *));
 @theme {
   --breakpoint-xxs: 0px;

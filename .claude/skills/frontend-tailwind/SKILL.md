@@ -8,16 +8,22 @@ description: Front-end rules for this site's markup, Tailwind v4 classes, CSS an
 The hard rules that apply here (no CDN, self-contained assets, no layout shift
 after the cover lifts, ask before visual changes) are in `CLAUDE.md`.
 
-## Tailwind (v4.3.3 browser build, not v3)
+## Tailwind (v4.3.3, compiled at build time, not v3)
 
-- The config is `css/tailwind-config.css`, inlined as a
-  `<style type="text/tailwindcss">` block (`tailwind_config()`):
+- `build.sh` compiles `css/site.css` with the standalone Tailwind CLI into
+  `build/tailwind.css` (unminified: `--minify` rounds the `.prose` numbers
+  and moves text by fractions of a pixel), and `tailwind_css()` inlines it in
+  every page's `<head>`. Pages ship no Tailwind runtime. `css/site.css`
+  imports Tailwind, `css/tailwind-config.css` and `css/prose.css`, defines
+  the `prose-heading-link` variant, and lists the scanned sources
+  (`main.c`, `js/`, `articles/`).
+- The config is `css/tailwind-config.css`:
   `@custom-variant dark`, `@theme` breakpoints `xxs`/`xs`, fonts
   `sans`/`pixelify`, `animate-fade` and `animate-logo-draw` (see
   "Logo" below). `tailwind.config = {...}`
   does nothing in v4.
-- **No plugins.** The typography plugin can't load, so `css/prose.css`
-  (`prose_styles()`) re-implements the `.prose` defaults and the `prose-*:`
+- **No plugins.** The typography plugin isn't used: `css/prose.css`
+  re-implements the `.prose` defaults and the `prose-*:`
   variants. Add a variant there if a new `prose-xxx:` class is needed.
 - v3→v4 differences to watch: `backdrop-blur-sm`(v3) = `backdrop-blur-xs`(v4),
   `rounded-sm`(v3) = `rounded-xs`(v4), `flex-shrink-*` → `shrink-*`,
@@ -65,8 +71,11 @@ after the cover lifts, ask before visual changes) are in `CLAUDE.md`.
 - For state toggled by JS, prefer data attributes plus variants
   (`data-[open]:flex`, `data-[hidden]:-translate-y-24`) over adding and
   removing classes.
-- Classes added at runtime are styled in the same frame (verified), so no
-  safelist is needed.
+- **Every class must appear whole in a scanned source**, also those added
+  at runtime by `js/*.js` (`'bg-gray-400'`, never `'bg-' + shade`), or it
+  gets no CSS. A class only in data (a C format argument, an article body)
+  is found too, since `main.c` and `articles/` are scanned. After changing
+  classes, rebuild with `build.sh` so `build/tailwind.css` follows.
 
 ## Scripts
 
@@ -100,25 +109,25 @@ after the cover lifts, ask before visual changes) are in `CLAUDE.md`.
   theme. Its own script works out the theme (saved choice, else device
   preference) for the first paint, since `theme.js` applies it only at DOMContentLoaded,
   and re-syncs with `<html class="dark">` before each fade-out. It lifts (the page fades
-  in) after `load`, once Tailwind CSS is applied, registered promises have
+  in) after `load`, once the CSS is applied, registered promises have
   settled, fonts are ready and running CSS transitions have finished, or after
   5 s at most. Then it scrolls to the URL's `#anchor` again (`toAnchor`) and
   waits two frames before fading. Clicking an internal link
   fades it back in and then navigates. The duration is `page_fade_ms`.
   - **Transitions:** in Tailwind v4 a bare `duration-*` (no `transition-*`
-    property) means `transition-property: all`. When Tailwind's runtime CSS
-    first applies, such elements animate from their unstyled values (the
-    hero mail button and social links grow for 200 ms). On a busy machine
-    that ran past the lift: about half of loaded runs had a layout shift after
-    the cover lifted. Waiting for `CSSTransition`s (finite, unlike the
-    looping animations) fixes it. Prefer an explicit `transition-opacity` /
+    property) means `transition-property: all`. When the old Tailwind runtime
+    first applied its CSS, such elements animated from their unstyled values
+    (the hero mail button and social links grew for 200 ms) and caused layout
+    shifts after the lift. The CSS is now in the `<head>` from the start, but
+    the cover still waits for running `CSSTransition`s (finite, unlike the
+    looping animations) as a safeguard. Prefer an explicit `transition-opacity` /
     `transition-colors` next to a `duration-*` in new markup.
   - **Two frames:** a font that has just loaded is laid out in the frame
     *after* `fonts.ready` resolves, and rAF callbacks run before that frame's
     layout. One frame lifted the cover in the same frame as the swap (seen
     with the Pixelify nav links).
   - **`toAnchor`:** the browser scrolls to a URL's fragment while the page is
-    still unstyled. Tailwind's CSS and the fonts then move the target, so the
+    still being laid out. Late layout (fonts, async data) then moves the target, so the
     cover scrolls there again (`scrollIntoView()`, which honours `scroll-mt`).
   - **Same page under another name:** the click handler treats `/` and
     `/index.html` as one page, and `/x` and `/x.html` (nginx `try_files`) too
@@ -170,17 +179,9 @@ after the cover lifts, ask before visual changes) are in `CLAUDE.md`.
   `hero_scroll_hint()` puts an aria-hidden "Scroll down" with a bobbing
   chevron (`hero-scroll-bob`, off under reduced motion) at the hero's
   bottom (`absolute bottom-4`, `md:hidden`). Font sizes are the same in both.
-- "Reallocation" in the tagline glitches (`hero_glitch_word()`, after
-  alexnoz's "Psycho Glitch" CodePen): two empty `aria-hidden` spans draw the
-  word from `data-text` (`before:content-[attr(data-text)]`, so the page text
-  holds it once) and each shows one horizontal band (`clip-path`), shifted
-  sideways with red `#ff3b3b` / cyan `#00e5ff` `text-shadow` fringes, jumping (`steps(1,end)`)
-  on 3.1 s and 1.7 s alternate cycles. The real word is masked out under the
-  bands by two nested spans whose `mask-image` keyframes share those bands
-  (`hero-glitch-cut-a/-b`; keep the copy and cut keyframes in step). Bands
-  stay within 15–83% of the line box, where the Pixelify glyphs are. No
-  scaling: the text keeps its size. `motion-reduce:` hides the copies and
-  stops the masks.
+- The tagline is plain text: the glitch on "Reallocation" was removed to
+  save CPU (it animated `clip-path`, `mask-image` and `text-shadow`, which
+  recalculated styles on the main thread 60 times a second).
 - `nav_links(base, link_class)` emits "Articles" (`<base>articles.html`) and
   "Who am I?" (`<home_url>#who-am-i`, the id from
   `home_heading_id(HOME_ABOUT)`, so it follows the heading if the text
@@ -259,6 +260,14 @@ The home hero's pink glow is `hero_shader()` + `js/hero-shader.js`; what it
 does is in the file table of the `htmc-c-rules` skill, and how it should look
 is in step 6 of the `verify` skill. To test it on the real GPU, see the
 Playwright notes there.
+
+Its cost is per presented frame (compositing), not per pixel: halving the
+canvas resolution saved nothing measurable, drawing fewer frames did. So it
+draws at 30 fps (`FRAME_MS`) while the sheen, the rainbow or the fade-in
+run, and at 15 fps (`CALM_FRAME_MS`) in between, when only the slow colour
+flow moves (measured: 0.14 of an 8-bit level of change per frame on
+average, below the dither). Don't lower the busy rate: the sheen and the
+ridges would visibly step.
 
 ## gameproject2 section
 

@@ -1,6 +1,6 @@
-/* Stand-in for @tailwindcss/typography, which the Tailwind browser build can't
- * load (prose_styles() in main.c): the .prose defaults used by the site plus
- * the prose-* variants. Add a variant here if a new prose-xxx: class is needed. */
+/* Stand-in for @tailwindcss/typography (imported by css/site.css): the .prose
+ * defaults used by the site plus the prose-* variants. Add a variant here if a
+ * new prose-xxx: class is needed. */
 @custom-variant prose-headings { & :where(h1, h2, h3, h4, h5, h6) { @slot; } }
 @custom-variant prose-h1 { & :where(h1) { @slot; } }
 @custom-variant prose-p { & :where(p) { @slot; } }

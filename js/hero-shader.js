@@ -27,6 +27,13 @@ const LOOP_S = 240;
 // About 30 fps is plenty for motion this slow, and leaves headroom for the
 // rest of the page (the cursor canvas, scrolling).
 const FRAME_MS = 1000 / 30;
+// Between events only the colour flow moves, and slowly: at 15 fps, even at
+// its fastest, a frame differs from the one before by 0.14 of an 8-bit level
+// on average (under 1% of pixels by more than one level), which is below the
+// dither. So calm stretches draw half as many frames and look the same, which
+// halves the compositing work. Sheen, rainbow and the fade-in move faster and
+// keep FRAME_MS. Motion follows the real clock, so its speed never changes.
+const CALM_FRAME_MS = 1000 / 15;
 // Rainbow ridges: RAINBOW_S long, 3-10 s apart, so one starts every 8-15 s.
 const RAINBOW_S = 5;
 const RAINBOW_GAP_S = [3, 10];
@@ -333,8 +340,10 @@ function step(dt) {
   progress(rainbow, RAINBOW_GAP_S, rerollRainbow);
 }
 
+// Draws a frame; true while something faster than the colour flow is moving
+// (sheen, rainbow, the fade-in), which needs the full frame rate.
 function draw() {
-  if (!ready) return;
+  if (!ready) return false;
   const animate = !reducedQuery.matches;
   const sweep = animate ? progress(sheen, SHEEN_GAP_S, rerollSheen) : -1;
   const shimmer = animate ? progress(rainbow, RAINBOW_GAP_S, rerollRainbow) : -1;
@@ -350,13 +359,14 @@ function draw() {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   // The first drawn frame replaces the CSS gradient underneath.
   if (!('shader' in fallback.dataset)) fallback.dataset.shader = '';
+  return sweep >= 0 || shimmer >= 0 || ease < 1;
 }
 
 function frame(now) {
   // Clamp so a long stall (debugger, slow device) doesn't jump the motion.
   step(Math.min(now - lastFrame, 100) / 1000);
   lastFrame = now;
-  draw();
+  const busy = draw();
   // Wait most of a frame before asking for the next one: a requestAnimationFrame
   // that just skipped frames would still wake the page at the display's full
   // refresh rate (a main frame every vsync on a 144 Hz screen).
@@ -364,7 +374,7 @@ function frame(now) {
   timerId = setTimeout(() => {
     timerId = 0;
     rafId = requestAnimationFrame(frame);
-  }, FRAME_MS - 8);
+  }, (busy ? FRAME_MS : CALM_FRAME_MS) - 8);
 }
 
 // Runs the loop only while it can be seen and motion is allowed.

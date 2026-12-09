@@ -9,8 +9,11 @@
  * (build.sh passes --dev / --prod to ./output.o and everything else to clang.)
  *
  * Inputs read at build time (relative to the project root):
- *   deps/js/tailwind.js   Tailwind v4 browser build, inlined on every page
- *   deps/js/highlight*    highlight.js and its theme, inlined on article pages
+ *   build/tailwind.css    the site's CSS, compiled from css/site.css by the
+ *                         Tailwind CLI in build.sh, inlined on every page
+ *   deps/js/highlight/    highlight.js core and grammars, inlined on article
+ *                         pages with code (only the grammars they use)
+ *   deps/js/highlight-github-dark.min.css   highlight.js theme, likewise
  *   js/NAME.js            component scripts, inlined inside an IIFE
  *   css/NAME.css          stylesheets, inlined in <style> (@BASE@ filled in)
  *   config/nginx.conf     template of out/nginx.conf, prod only (@SITE_NAME@ filled in)
@@ -115,7 +118,7 @@ static const Article articles[] = {
       .description = "Why mathematics underlies everyday software, and why developers should keep learning it.",
       .summary = "Why mathematics underlies everyday software, how abstraction hides it from "
                  "modern developers, and why programmers should keep learning it.",
-      .cover = "images/article/c-code-3d.png",
+      .cover = "images/article/c-code-3d.jpg",
       .translations = (const ArticleTranslation[]) {
         {"tr", "yazilim-dunyasinda-matematik", false}, {0}
       },
@@ -130,7 +133,7 @@ static const Article articles[] = {
       .description = "Bir yazılımın doğasında elbette matematik vardır. Yazdığınız kodun önce assembly, ardından binary formatında çalışması, sayısız matematiksel koşul ve işlemin bir araya gelmesiyle...",
       .summary = "Yazılımın temelindeki matematik, modern dillerin soyutlamalarının onu nasıl "
                  "gizlediği ve yazılımcıların neden matematik öğrenmeye devam etmesi gerektiği.",
-      .cover = "images/article/c-code-3d.png",
+      .cover = "images/article/c-code-3d.jpg",
       .published = "2026-09-07",
       .body_path = "articles/yazilim-dunyasinda-matematik.html",
       .translations = (const ArticleTranslation[]) {
@@ -551,20 +554,26 @@ static char *inline_script(const char *path)
 }
 
 /* <style> with a CSS file's contents (taken over), on a new line as the
- * inlined CSS always was. tailwind marks it type="text/tailwindcss", so
- * Tailwind's browser build processes it (@theme, @custom-variant, @slot). */
-static char *inline_style(char *css, bool tailwind)
+ * inlined CSS always was. */
+static char *inline_style(char *css)
 {
-    if (tailwind)
-        return htmc(attr(style, htmc_strlit(type="text/tailwindcss"))("\n", own(css)));
     return htmc(style("\n", own(css)));
 }
 
-/* Tailwind v4 reads its config (css/tailwind-config.css) from
- * <style type="text/tailwindcss">. */
-static char *tailwind_config(void)
+static const char tailwind_css_path[] = "build/tailwind.css";
+
+/* The site's CSS: Tailwind (preflight, the utilities the sources use) plus
+ * css/tailwind-config.css and css/prose.css, compiled from css/site.css by
+ * the Tailwind CLI, which build.sh runs before this program. Visitors get
+ * plain CSS and no Tailwind runtime. */
+static char *tailwind_css(void)
 {
-    return inline_style(read_file("css/tailwind-config.css"), true);
+    FILE *f = fopen(tailwind_css_path, "rb");
+    if (!f)
+        die_msg("%s is missing: build with ./build.sh, which compiles it from css/site.css", tailwind_css_path);
+    if (fclose(f) != 0)
+        die(tailwind_css_path);
+    return inline_style(read_file(tailwind_css_path));
 }
 
 /* The few rules Tailwind can't express (css/base.css). Font URLs are relative
@@ -574,25 +583,13 @@ static char *base_styles(const char *base)
     char *css = read_file("css/base.css");
     char *filled = replace_tokens(css, "@BASE@", base);
     free(css);
-    return inline_style(filled, false);
-}
-
-/* Stand-in for @tailwindcss/typography, which the Tailwind browser build
- * can't load: the .prose defaults used by the site plus the prose-* variants
- * (css/prose.css). */
-static char *prose_styles(void)
-{
-    return inline_style(read_file("css/prose.css"), true);
+    return inline_style(filled);
 }
 
 /* Scripts every page needs. */
 static char *global_scripts(void)
 {
-    return htmc(
-        own(tailwind_config()),
-        script(own(read_file("deps/js/tailwind.js"))),
-        own(inline_script("js/theme.js"))
-    );
+    return inline_script("js/theme.js");
 }
 
 /* ------------------------------------------------------------------ */
@@ -721,16 +718,8 @@ static char *unique_id(const IdList *used, const char *base_id)
  * the fixed navbar when it's scrolled to, from a click or from a hash in the
  * URL. Used by every .prose
  * container whose headings link to themselves: the article body and the home
- * page's sections. */
-static char *heading_link_styles(void)
-{
-    return htmc(
-        attr(style, htmc_strlit(type="text/tailwindcss"))(
-            "\n@custom-variant prose-heading-link { & :where(h2, h3, h4, h5, h6) > :where(a[href^='#']) { @slot; } }\n"
-        )
-    );
-}
-
+ * page's sections. The prose-heading-link variant is defined in
+ * css/site.css. */
 static const char heading_link_class[] =
     "prose-headings:scroll-mt-24 prose-heading-link:cursor-pointer prose-heading-link:text-inherit! "
     "prose-heading-link:no-underline! prose-heading-link:[font-weight:inherit]! "
@@ -988,6 +977,7 @@ static char *head_common(const char *page_title, const char *base, char *graph_n
         link(htmc_strlit(rel="preload" as="font" type="font/woff2" crossorigin),
              htmc_fmt("href=\"%sassets/fonts/Outfit-latin.woff2\"", base)),
         own(base_styles(base)),
+        own(tailwind_css()),
         own(json_ld(graph_node))
     );
 }
@@ -1279,69 +1269,6 @@ static char *hero_shader(void)
     );
 }
 
-/* Glitch on the hero's first word, after alexnoz's "Psycho Glitch" pen
- * (codepen.io/alexnoz/pen/PmvMZm). Two aria-hidden copies of the word each
- * show one horizontal band, shifted sideways with red and cyan fringes (RGB split),
- * jumping between keyframes (steps(1)) on out-of-step cycles (3.1 s, and
- * 1.7 s reversed). The real word is masked out under each band by two
- * nested spans on the same cycles (the pen hides it with an opaque
- * background, which the hero's gradient rules out). The pen's stretching
- * of the whole word is left out: the text keeps its size. Only transform, clip-path,
- * text-shadow and mask-image change, so the layout never moves; reduced
- * motion turns it all off. Copy and mask keyframes share their bands. */
-static const char hero_glitch_keyframes[] =
-    "\n@keyframes hero-glitch-a {"
-    " 0%, 10%, 30%, 50%, 70%, 90% { transform: none; clip-path: inset(0 0 100% 0); text-shadow: none; }"
-    " 20% { transform: translateX(0.5%); clip-path: inset(15% 0 70% 0); text-shadow: -0.015em 0 0.02em #ff3b3b, -0.03em 0 0.02em #00e5ff; }"
-    " 40% { transform: translateX(1%); clip-path: inset(35% 0 50% 0); text-shadow: -0.03em 0 0.02em #ff3b3b, -0.06em 0 0.02em #00e5ff; }"
-    " 60% { transform: translateX(3%); clip-path: inset(55% 0 25% 0); text-shadow: -0.09em 0 0.02em #ff3b3b, -0.18em 0 0.02em #00e5ff; }"
-    " 80% { transform: translateX(7%); clip-path: inset(75% 0 17% 0); text-shadow: -0.21em 0 0.02em #ff3b3b, -0.42em 0 0.02em #00e5ff; }"
-    " 100% { transform: translateX(8.3%); clip-path: inset(25% 0 50% 0); text-shadow: -0.25em 0 0.02em #ff3b3b, -0.5em 0 0.02em #00e5ff; } }\n"
-    "@keyframes hero-glitch-b {"
-    " 0%, 10%, 30%, 50%, 70%, 90% { transform: none; clip-path: inset(0 0 100% 0); text-shadow: none; }"
-    " 20% { transform: translateX(-0.5%); clip-path: inset(15% 0 70% 0); text-shadow: 0.015em 0 0.02em #ff3b3b, 0.03em 0 0.02em #00e5ff; }"
-    " 40% { transform: translateX(-1%); clip-path: inset(40% 0 48% 0); text-shadow: 0.03em 0 0.02em #ff3b3b, 0.06em 0 0.02em #00e5ff; }"
-    " 60% { transform: translateX(-3%); clip-path: inset(50% 0 20% 0); text-shadow: 0.09em 0 0.02em #ff3b3b, 0.18em 0 0.02em #00e5ff; }"
-    " 80% { transform: translateX(-7%); clip-path: inset(72% 0 20% 0); text-shadow: 0.21em 0 0.02em #ff3b3b, 0.42em 0 0.02em #00e5ff; }"
-    " 100% { transform: translateX(-8.3%); clip-path: inset(20% 0 55% 0); text-shadow: 0.25em 0 0.02em #ff3b3b, 0.5em 0 0.02em #00e5ff; } }\n"
-    "@keyframes hero-glitch-cut-a {"
-    " 0%, 10%, 30%, 50%, 70%, 90% { mask-image: none; }"
-    " 20% { mask-image: linear-gradient(#000 15%, transparent 15% 30%, #000 30%); }"
-    " 40% { mask-image: linear-gradient(#000 35%, transparent 35% 50%, #000 50%); }"
-    " 60% { mask-image: linear-gradient(#000 55%, transparent 55% 75%, #000 75%); }"
-    " 80% { mask-image: linear-gradient(#000 75%, transparent 75% 83%, #000 83%); }"
-    " 100% { mask-image: linear-gradient(#000 25%, transparent 25% 50%, #000 50%); } }\n"
-    "@keyframes hero-glitch-cut-b {"
-    " 0%, 10%, 30%, 50%, 70%, 90% { mask-image: none; }"
-    " 20% { mask-image: linear-gradient(#000 15%, transparent 15% 30%, #000 30%); }"
-    " 40% { mask-image: linear-gradient(#000 40%, transparent 40% 52%, #000 52%); }"
-    " 60% { mask-image: linear-gradient(#000 50%, transparent 50% 80%, #000 80%); }"
-    " 80% { mask-image: linear-gradient(#000 72%, transparent 72% 80%, #000 80%); }"
-    " 100% { mask-image: linear-gradient(#000 20%, transparent 20% 45%, #000 45%); } }\n";
-
-static const char hero_glitch_class[] =
-    "relative inline-block";
-
-static const char hero_glitch_copy_class[] =
-    "pointer-events-none absolute inset-0 [clip-path:inset(0_0_100%_0)] before:content-[attr(data-text)] motion-reduce:hidden";
-
-/* The word, its masks and its two shifted copies (empty spans drawing the
- * word from data-text, so the page's text holds it once). */
-static char *hero_glitch_word(const char *word)
-{
-    return htmc(
-        attr(span, htmc_fmt("class=\"%s\"", hero_glitch_class))(
-            attr(span, htmc_strlit(class="inline-block animate-[hero-glitch-cut-a_3.1s_steps(1,end)_infinite_alternate] motion-reduce:animate-none"))(
-                attr(span, htmc_strlit(class="inline-block animate-[hero-glitch-cut-b_1.7s_steps(1,end)_infinite_alternate-reverse] motion-reduce:animate-none"))(
-                    htmc_fmt("%s", word)
-                )
-            ),
-            attr(span, htmc_fmt("aria-hidden=\"true\" data-text=\"%s\" class=\"%s animate-[hero-glitch-a_3.1s_steps(1,end)_infinite_alternate]\"", word, hero_glitch_copy_class))(""),
-            attr(span, htmc_fmt("aria-hidden=\"true\" data-text=\"%s\" class=\"%s animate-[hero-glitch-b_1.7s_steps(1,end)_infinite_alternate-reverse]\"", word, hero_glitch_copy_class))("")
-        )
-    );
-}
-
 /* "Scroll down" at the bottom of the phone hero, which fills the first
  * screen. Decorative (aria-hidden); the arrow bobs, still under reduced
  * motion. Absolutely placed, so it takes no space. */
@@ -1365,14 +1292,12 @@ static char *hero_scroll_hint(void)
 static char *hero_title(void)
 {
     return htmc(
-        style(htmc_fmt("%s", hero_glitch_keyframes)),
         attr(div, htmc_strlit(class="relative z-10 flex flex-col items-center justify-end gap-3 px-3 text-center font-pixelify text-white md:mt-12 md:min-h-[10rem]"))(
             attr(h1, htmc_strlit(class="sr-only"))(
                 htmc_fmt("%s: full-stack developer", author_name)
             ),
             attr(p, htmc_strlit(class="max-w-[25rem] text-balance text-4xl leading-8 sm:text-5xl sm:leading-10 md:max-w-[35rem] md:text-6xl md:leading-12"))(
-                own(hero_glitch_word("Reallocation")),
-                " of computer science."
+                "Reallocation of computer science."
             ),
             attr(p, htmc_strlit(aria-hidden="true" class="text-lg text-white/80 md:text-xl md:text-white"))(
                 "full-stack developer"
@@ -2498,13 +2423,135 @@ static char *link_headings(const char *html)
     return state.out.data;
 }
 
-/* highlight.js 11.9.0 with its GitHub Dark theme, both inlined from deps/.
- * The library shares the IIFE with its init call, so hljs stays out of window. */
-static char *code_highlighting(void)
+/* highlight.js 11.9.0 grammars vendored in deps/js/highlight/languages/
+ * (from @highlightjs/cdn-assets), each with the grammars it hands embedded
+ * code to (JSX to xml, <style> to css, <script> to javascript, ...), which
+ * are loaded with it; a missing one leaves that code unhighlighted. */
+static const struct {
+    const char *grammar;   /* deps/js/highlight/languages/<grammar>.min.js */
+    const char *embeds[4]; /* grammars it uses for embedded code, NULL-terminated */
+} code_grammars[] = {
+    { "bash", { NULL } },
+    { "c", { NULL } },
+    { "css", { NULL } },
+    { "graphql", { NULL } },
+    { "javascript", { "css", "graphql", "xml", NULL } },
+    { "ruby", { NULL } },
+    { "typescript", { "css", "graphql", "xml", NULL } },
+    { "xml", { "css", "javascript", NULL } },
+    { "yaml", { "ruby", NULL } },
+};
+static const size_t code_grammar_count = sizeof code_grammars / sizeof code_grammars[0];
+
+/* Code block languages, by the name an article gives in class="language-NAME",
+ * and the grammar that highlights each (a grammar also knows its aliases). */
+static const struct {
+    const char *name;
+    const char *grammar;
+} code_languages[] = {
+    { "bash", "bash" },
+    { "c", "c" },
+    { "css", "css" },
+    { "html", "xml" },
+    { "javascript", "javascript" },
+    { "tsx", "typescript" },
+    { "typescript", "typescript" },
+    { "xml", "xml" },
+    { "yaml", "yaml" },
+};
+static const size_t code_language_count = sizeof code_languages / sizeof code_languages[0];
+
+/* Index of a grammar in code_grammars[]; the tables above must agree. */
+static size_t code_grammar_index(const char *grammar)
 {
+    for (size_t n = 0; n < code_grammar_count; n++)
+        if (strcmp(code_grammars[n].grammar, grammar) == 0)
+            return n;
+    die_msg("highlight.js grammar \"%s\" is not listed in code_grammars[]", grammar);
+    return 0;
+}
+
+/* The highlight.js core as a classic script. It ships only as an ES module
+ * ending in `export{NAME as default};`; that becomes `var hljs=NAME;`, so
+ * inside the IIFE the grammars (which call hljs.registerLanguage) and the
+ * init call find it, and it stays out of window. */
+static char *highlight_core(void)
+{
+    static const char core_path[] = "deps/js/highlight/core.min.js";
+    static const char export_start[] = "export{";
+    static const char export_end[] = " as default};";
+    char *core = read_file(core_path);
+
+    char *export = NULL;
+    for (char *p = strstr(core, export_start); p; p = strstr(p + 1, export_start))
+        export = p;
+    const char *name = export ? export + strlen(export_start) : "";
+    size_t name_len = strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$");
+    const char *rest = name + name_len + strlen(export_end);
+    if (!export || name_len == 0 || strncmp(name + name_len, export_end, strlen(export_end)) != 0
+        || rest[strspn(rest, " \r\n")] != '\0')
+        die_msg("%s doesn't end in `export{NAME as default};`: adapt highlight_core() to this highlight.js build", core_path);
+
+    *export = '\0';
+    char *classic = format_string("%svar hljs=%.*s;", core, (int)name_len, name);
+    free(core);
+    return classic;
+}
+
+/* Code highlighting for an article body: the GitHub Dark theme and a script
+ * with the highlight.js core, only the grammars its code blocks use (with
+ * those they embed), and the init call, all in one IIFE. NULL when the body has no code block. Stops the
+ * build if a block names a language without a vendored grammar. */
+static char *code_highlighting(const char *body_path, const char *body)
+{
+    if (!strstr(body, "<pre"))
+        return NULL;
+
+    bool used[sizeof code_grammars / sizeof code_grammars[0]] = { false };
+    static const char marker[] = "class=\"language-";
+    for (const char *p = strstr(body, marker); p; p = strstr(p + 1, marker)) {
+        const char *name = p + strlen(marker);
+        size_t len = strcspn(name, "\" ");
+        size_t n = 0;
+        while (n < code_language_count
+               && !(strlen(code_languages[n].name) == len && strncmp(code_languages[n].name, name, len) == 0))
+            n++;
+        if (n == code_language_count)
+            die_msg("%s: no highlight.js grammar for language-%.*s; vendor it into deps/js/highlight/languages/ "
+                    "and add it to code_grammars[] and code_languages[]", body_path, (int)len, name);
+        used[code_grammar_index(code_languages[n].grammar)] = true;
+    }
+    /* Add the grammars the used ones embed, and theirs, until none is new. */
+    for (bool added = true; added;) {
+        added = false;
+        for (size_t n = 0; n < code_grammar_count; n++)
+            for (size_t e = 0; used[n] && code_grammars[n].embeds[e]; e++) {
+                size_t m = code_grammar_index(code_grammars[n].embeds[e]);
+                if (!used[m])
+                    used[m] = added = true;
+            }
+    }
+
+    StrBuf js = strbuf_new();
+    strbuf_append(&js, "(() => {\n'use strict';\n");
+    char *core = highlight_core();
+    strbuf_append(&js, core);
+    free(core);
+    for (size_t n = 0; n < code_grammar_count; n++) {
+        if (!used[n])
+            continue;
+        char *path = format_string("deps/js/highlight/languages/%s.min.js", code_grammars[n].grammar);
+        char *grammar = read_file(path);
+        strbuf_putc(&js, '\n');
+        strbuf_append(&js, grammar);
+        free(grammar);
+        free(path);
+    }
+    strbuf_append(&js, "\nhljs.highlightAll();\n})();");
+
     return htmc(
         style(own(read_file("deps/js/highlight-github-dark.min.css"))),
-        script("(() => {\n", own(read_file("deps/js/highlight.min.js")), "\nhljs.highlightAll();\n})();")
+        script(own(js.data))
     );
 }
 
@@ -2517,8 +2564,6 @@ static int page_home(void)
     const char *base = page_base(0);
     char *head_extra = htmc(
         own(description_meta(site_description)),
-        own(prose_styles()),
-        own(heading_link_styles()),
         production ? own(share_meta("", "website", home_title, site_description, NULL)) : ""
     );
 
@@ -2643,8 +2688,6 @@ static int page_article(const Article *entry)
 
     char *head_extra = htmc(
         own(description_meta(entry->summary)),
-        own(prose_styles()),
-        own(heading_link_styles()),
         own(alternate_links(entry)),
         production ? own(share_meta(page_path, "article", entry->title, entry->summary, entry->cover)) : ""
     );
@@ -2654,6 +2697,7 @@ static int page_article(const Article *entry)
     char *raw_body = read_file(entry->body_path);
     char *article_body = link_headings(raw_body);
     free(raw_body);
+    char *highlighting = code_highlighting(entry->body_path, article_body);
 
     char *body = htmc(
         own(cursor_canvas()),
@@ -2671,7 +2715,7 @@ static int page_article(const Article *entry)
                 )
             )
         ),
-        own(code_highlighting()),
+        highlighting ? own(highlighting) : "",
         own(inline_script("js/heading-links.js"))
     );
 

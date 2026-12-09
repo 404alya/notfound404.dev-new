@@ -1,0 +1,18 @@
+/* Tailwind's input. build.sh compiles it once per build with the standalone
+ * Tailwind CLI into build/tailwind.css, which main.c inlines on every page:
+ * visitors get plain CSS, no Tailwind runtime.
+ *
+ * Classes are found by scanning the sources below, so every class must appear
+ * there as a whole word: write `bg-white`, never `'bg-' + colour`. That
+ * includes classes added at runtime by js/*.js. */
+@import "tailwindcss" source(none);
+@import "./tailwind-config.css";
+@import "./prose.css";
+
+@source "../main.c";
+@source "../js";
+@source "../articles";
+
+/* Heading anchors (heading_link_class in main.c): every h2-h6 that links to
+ * its own #id inside a .prose container. */
+@custom-variant prose-heading-link { & :where(h2, h3, h4, h5, h6) > :where(a[href^='#']) { @slot; } }

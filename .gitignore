@@ -2,3 +2,4 @@ out/
 output.o
 deps/htmc.git-backup/
 .claude/skills/deploy/
+build/

@@ -1,9 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg width="256px" height="164px" viewBox="0 0 256 164" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"  preserveAspectRatio="xMidYMid">
-    <title>Chroma</title>
-    <g>
-        <ellipse fill="#FFDE2D" cx="170.666795" cy="81.9198362" rx="85.3332053" ry="81.9198362"></ellipse>
-        <ellipse fill="#327EFF" cx="85.3332053" cy="81.9198362" rx="85.3332053" ry="81.9198362"></ellipse>
-        <path d="M170.666795,81.9199642 C170.666795,127.163394 132.461431,163.83916 85.3330773,163.83916 L85.3330773,81.9199642 L170.666795,81.9199642 Z M85.3332053,81.9198362 C85.3332053,36.6767906 123.538185,8.95998209e-05 170.666795,8.95998209e-05 L170.666795,81.9198362 L85.3332053,81.9198362 Z" fill="#FF6446"></path>
-    </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="164" preserveAspectRatio="xMidYMid" viewBox="0 0 256 164"><title>Chroma</title><ellipse cx="170.6668" cy="81.91984" fill="#ffde2d" rx="85.33321" ry="81.91984"/><ellipse cx="85.33321" cy="81.91984" fill="#327eff" rx="85.33321" ry="81.91984"/><path fill="#ff6446" d="M170.6668 81.91996c0 45.24343-38.20537 81.9192-85.33372 81.9192v-81.9192zm-85.3336-.00012c0-45.24305 38.20498-81.91975 85.3336-81.91975v81.91975z"/></svg>

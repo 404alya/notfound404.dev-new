@@ -16,6 +16,13 @@ Always run from the project root:
 ./build.sh ./deps/htmc/htm.c main.c --prod   # production build, also writes out/nginx.conf
 ```
 
+- `build.sh` first compiles the site's CSS: the standalone Tailwind CLI
+  (v4.3.3, downloaded once into the gitignored `build/` and checked against
+  its pinned SHA-256) turns `css/site.css` into `build/tailwind.css`, which
+  `main.c` inlines on every page. Visitors get plain CSS, never the Tailwind
+  runtime. `output.o` stops with an error if `build/tailwind.css` is missing,
+  so run `build.sh` once before running a binary yourself (the ASan check
+  below), and again after changing classes.
 - `build.sh` passes `--dev` / `--prod` to the generator (`./output.o --dev`,
   `./output.o --prod`) and every other argument to clang. Without a flag the
   build is dev. Any other argument to `output.o` stops it with a usage error.
@@ -49,7 +56,8 @@ out/nginx.conf            (prod builds only; a dev build deletes it)
 ## Hard rules
 
 - **One C file.** All generator code lives in `main.c`: no runtime server, no
-  extra build tooling. Supporting inputs are read at build time.
+  extra build tooling beyond the pinned Tailwind CLI that `build.sh` runs.
+  Supporting inputs are read at build time.
 - **System headers go before `htmc.h`** (htmc defines macros named after
   HTML tags; see the `htmc-c-rules` skill).
 - **Never modify `deps/htmc/` or `deps/js/*`** (vendored upstream files).
@@ -112,9 +120,10 @@ clang -Wall -Wextra -g -fsanitize=address,undefined ./deps/htmc/htm.c main.c -o 
 
 ### No external runtime dependencies
 
-- Everything the page needs is inlined or served from `out/assets/`: Tailwind,
-  highlight.js and its theme, the Outfit font (self-hosted woff2) and local
-  fonts.
+- Everything the page needs is inlined or served from `out/assets/`: the
+  compiled Tailwind CSS, highlight.js (core plus the grammars an article
+  uses) and its theme, and the self-hosted woff2 fonts (Outfit, Pixelify
+  Sans).
 - Don't add CDN `<script>`/`<link>` tags. Vendor the file into `deps/` or
   `assets/` and inline it or copy it instead. Check that the file doesn't
   contain `</script>` or `</style>` before inlining it.
@@ -131,6 +140,11 @@ clang -Wall -Wextra -g -fsanitize=address,undefined ./deps/htmc/htm.c main.c -o 
 - `assets/` holds only files the site uses. A new skill icon, social icon or
   article cover must be added to `assets/images/<type>/` along with its entry,
   otherwise it 404s.
+- Size assets to how they're shown: skill icons at most 160×160 (shown at
+  48 px), article covers about 1600 px wide as JPEG (shown at most ~744 px;
+  also the share image), fonts as woff2 subset to the scripts the site uses.
+  Compress with local tools (ImageMagick, fontTools) and compare against the
+  original before replacing it.
 
 ## Project skills (`.claude/skills/`)
 

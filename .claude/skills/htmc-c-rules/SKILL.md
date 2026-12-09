@@ -63,7 +63,7 @@ modify `deps/`) are in `CLAUDE.md`. This skill holds the details.
 
 - **Big contents live in their own files, not in C strings.** A script,
   stylesheet or config file goes in `js/`, `css/` or `config/` and is read
-  at build time (`inline_script()`, `inline_style(css, tailwind)`,
+  at build time (`inline_script()`, `inline_style(css)`,
   `read_file()`). C keeps only markup, short component-specific rules (a few
   lines, like the page-transition cover's CSS or a component's keyframes) and
   templates built from escaped data (`json_ld()`, `share_meta()`). A value
@@ -76,12 +76,13 @@ modify `deps/`) are in `CLAUDE.md`. This skill holds the details.
   | Path | Purpose |
   | --- | --- |
   | `deps/htmc/` | HTML builder library (don't modify) |
-  | `deps/js/tailwind.js` | Tailwind v4 browser build, inlined on every page |
-  | `deps/js/highlight.min.js`, `deps/js/highlight-github-dark.min.css` | highlight.js 11.9.0 and its theme, inlined on article pages |
+  | `css/site.css` | Tailwind input: imports Tailwind, the config and prose CSS, lists the scanned sources; `build.sh` compiles it into `build/tailwind.css` (gitignored, with the downloaded CLI), which `tailwind_css()` inlines in every `<head>` |
+  | `deps/js/highlight/` | highlight.js 11.9.0 from `@highlightjs/cdn-assets`: `core.min.js` (the ES module core; `highlight_core()` turns its final `export{NAME as default};` into `var hljs=NAME;`) and `languages/*.min.js`. `code_highlighting()` inlines it only on articles with a `<pre>`, with only the grammars their `language-NAME` classes map to in `code_languages[]`, plus the ones those embed (`code_grammars[].embeds`). An unknown language stops the build: vendor its grammar from the same package version and add it to both tables |
+  | `deps/js/highlight-github-dark.min.css` | highlight.js theme, inlined with it |
   | `js/*.js` | component scripts, each inlined inside an IIFE |
-  | `css/tailwind-config.css` | Tailwind v4 config (`tailwind_config()`), inlined as `<style type="text/tailwindcss">` on every page |
+  | `css/tailwind-config.css` | Tailwind v4 config (`@theme`, `@custom-variant dark`), imported by `css/site.css` |
   | `css/base.css` | plain rules Tailwind can't express (`base_styles()`): `@font-face` and scrollbar hiding; `@BASE@` becomes the page's base path |
-  | `css/prose.css` | `.prose` defaults and `prose-*` variants (`prose_styles()`), as `text/tailwindcss` on the home and article pages |
+  | `css/prose.css` | `.prose` defaults and `prose-*` variants, imported by `css/site.css` |
   | `config/nginx.conf` | template of `out/nginx.conf` (`write_nginx_conf()`, prod only); `@SITE_NAME@` becomes `site_name` |
   | `js/article-lang.js` | articles list (`articles_list()`): shows one card per translation group, in the visitor's language |
   | `js/hero-shader.js` | home hero glow (`hero_shader()`): WebGL1 shader on `#hero-shader` that redraws `#pink-overlay`'s radial gradients and slowly animates them; the CSS gradients stay on `#pink-overlay` as the fallback until a frame is drawn; WebGL starts after `load` and the motion eases in, so the swap is invisible |
@@ -112,7 +113,7 @@ modify `deps/`) are in `CLAUDE.md`. This skill holds the details.
   exception is `js/skills.js`, which builds icon URLs as `assets/…` relative
   to the home page. That works in both modes because the home page is only
   served at a root-level URL (`/`, `/index.html`, `/index`).
-- **Global scripts** (Tailwind config and build, theme) live in
+- **Global scripts** (theme) live in
   `global_scripts()` only. Page-specific scripts belong to their component.
 - Jobs for the home page's Experience section go in
   `jobs[]` (rendered by `experience_section()` / `job_card()`; a `url` makes
