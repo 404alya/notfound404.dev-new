@@ -239,7 +239,7 @@ static const size_t mono_skill_icon_count = sizeof mono_skill_icons / sizeof mon
 /* Site identity, used by the meta description and the JSON-LD data. */
 static const char site_name[] = "notfound404.dev";
 static const char site_url[] = "https://notfound404.dev/";
-static const char site_description[] = "Samet Alpdeger – self-taught full-stack developer from Turkey. Projects in web dev, C, compilers and low-level programming, plus an AI-assisted 3D level designer.";
+static const char site_description[] = "Samet Alpdeger – self-taught full-stack developer from Turkey. Projects in web dev, C, compilers and low-level programming.";
 static const char author_name[] = "Samet Alpdeger";
 /* JSON-LD alternateName of the Person node: the name with its Turkish spelling. */
 static const char author_alternate_name[] = "Samet Alpdeğer";
