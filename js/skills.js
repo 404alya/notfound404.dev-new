@@ -24,7 +24,7 @@ const TYPE_BORDER = {
   'API':               'border-[#ffbe4d]/[0.74] dark:border-[#7a5000]/[0.74]',
 };
 
-const LAST_UPDATED_TS = 1791456155984;
+const LAST_UPDATED_TS = 1796797521374;
 
 let currentCategory = 'All';
 let isShrinked = true;
