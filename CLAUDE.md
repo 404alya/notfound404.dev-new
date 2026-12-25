@@ -127,10 +127,11 @@ clang -Wall -Wextra -g -fsanitize=address,undefined ./deps/htmc/htm.c main.c -o 
 - Don't add CDN `<script>`/`<link>` tags. Vendor the file into `deps/` or
   `assets/` and inline it or copy it instead. Check that the file doesn't
   contain `</script>` or `</style>` before inlining it.
-- The only allowed runtime network calls are the GitHub repos API, the Lanyard
-  presence API (WebSocket, falling back to REST polling), images those APIs
-  return, and media on the owner's own `https://assets.notfound404.dev/` (the
-  gameproject2 demo video).
+- The only allowed runtime network calls are the GitHub repos API, the owner's
+  presence service (`https://notfound404.dev/api/presence/`, an event stream
+  with polling as the fallback; its source is the sibling project
+  `../presence`), images those APIs return, and media on the owner's own `https://assets.notfound404.dev/` (the gameproject2
+  demo video).
 
 ### Self-contained assets
 

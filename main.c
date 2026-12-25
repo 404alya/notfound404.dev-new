@@ -1884,10 +1884,10 @@ static char *final_words(void)
 }
 
 /* Live status panel in the bottom-left corner: what the owner is doing right
- * now on Discord (status, music, games), fed by the Lanyard API. Collapses to
- * a small "What I'm up to" pill. Desktop only: hidden below md and removed on
- * touch screens (js/presence.js). The icons are formatted with format_string()
- * because img() hits the htmc void-tag bug here. */
+ * now on Discord (status, music, games), fed by our presence service
+ * (../presence). Collapses to a small "What I'm up to" pill. Desktop only:
+ * hidden below md and removed on touch screens (js/presence.js). The icons are
+ * formatted with format_string() because img() hits the htmc void-tag bug here. */
 static char *presence_widget(const char *base)
 {
     return htmc(
